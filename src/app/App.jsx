@@ -1,20 +1,32 @@
-import { useContext, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { Header } from '../shared/ui/Header'
 import { Modal } from '../shared/ui/Modal'
 import { Toast } from '../shared/ui/Toast'
 import { FormField } from '../shared/ui/FormField'
+import { PageSkeleton } from '../shared/ui/Skeleton'
 import { UserRoleContext, roleLabels } from '../entities/user/model/UserRoleContext'
-import { LandingScreen } from '../features/landing/ui/LandingScreen'
-import { SearchScreen } from '../features/discovery/ui/SearchScreen'
-import { ComparisonScreen } from '../features/comparison/ui/ComparisonScreen'
-import { SupplierProfile } from '../features/supplier-profile/ui/SupplierProfile'
-import { VerificationDashboard } from '../features/verification-dashboard/ui/VerificationDashboard'
-import { VerificationTaskDetail } from '../features/verification-review/ui/VerificationTaskDetail'
-import { WorkspaceLayout, WorkspaceDashboard, OnboardingScreen, OnboardingStep,
-  PortfolioScreen, PortfolioAbout, PortfolioCapabilities, PortfolioEvidence } from '../features/supplier-onboarding'
 import { ProtectedRoute } from './ProtectedRoute'
 import { NotFound } from './NotFound'
+
+// Route-level code splitting: each console/page downloads only when visited.
+const LandingScreen = lazy(() => import('../features/landing/ui/LandingScreen').then((m) => ({ default: m.LandingScreen })))
+const SearchScreen = lazy(() => import('../features/discovery/ui/SearchScreen').then((m) => ({ default: m.SearchScreen })))
+const ComparisonScreen = lazy(() => import('../features/comparison/ui/ComparisonScreen').then((m) => ({ default: m.ComparisonScreen })))
+const SupplierProfile = lazy(() => import('../features/supplier-profile/ui/SupplierProfile').then((m) => ({ default: m.SupplierProfile })))
+const VerificationDashboard = lazy(() => import('../features/verification-dashboard/ui/VerificationDashboard').then((m) => ({ default: m.VerificationDashboard })))
+const VerificationTaskDetail = lazy(() => import('../features/verification-review/ui/VerificationTaskDetail').then((m) => ({ default: m.VerificationTaskDetail })))
+
+const WorkspaceLayout = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.WorkspaceLayout })))
+const WorkspaceDashboard = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.WorkspaceDashboard })))
+const OnboardingScreen = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.OnboardingScreen })))
+const OnboardingStep = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.OnboardingStep })))
+const PortfolioScreen = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.PortfolioScreen })))
+const PortfolioAbout = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.PortfolioAbout })))
+const PortfolioCapabilities = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.PortfolioCapabilities })))
+const PortfolioEvidence = lazy(() => import('../features/supplier-onboarding').then((m) => ({ default: m.PortfolioEvidence })))
+
+const ROLE_OPTIONS = Object.entries(roleLabels).map(([value, label]) => ({ value, label }))
 
 export default function App() {
   const navigate = useNavigate()
@@ -23,140 +35,108 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [authModalMode, setAuthModalMode] = useState(null) // null | 'login' | 'signup'
   const [selectedRole, setSelectedRole] = useState(userSession?.role || 'buyer')
+  const toastTimer = useRef(null)
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [location.pathname])
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
     setToast({ message, type })
-    setTimeout(() => {
-      setToast(null)
-    }, 4000)
-  }
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
+  }, [])
 
-  const handleNavigate = (path) => {
+  const handleNavigate = useCallback((path) => {
     navigate(path)
     window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  }, [navigate])
+
+  const handleOpenSupplier = useCallback((id) => handleNavigate(`/suppliers/${id}`), [handleNavigate])
+  const handleOpenVerification = useCallback((id) => handleNavigate(`/verification?supplier=${id}`), [handleNavigate])
+  const handleBackToSearch = useCallback(() => handleNavigate('/search'), [handleNavigate])
+  const handleOpenAuth = useCallback((mode) => setAuthModalMode(mode), [])
+
+  const handleChangeRole = useCallback((nextRole) => {
+    userSession?.setRole?.(nextRole)
+    setSelectedRole(nextRole)
+    showToast(`Switched active role to ${roleLabels[nextRole] || nextRole}.`, 'info')
+  }, [userSession, showToast])
+
+  const activeRole = useMemo(() => userSession?.role || 'buyer', [userSession?.role])
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-on-background">
       <Header
         currentPath={location.pathname}
         onNavigate={handleNavigate}
-        onOpenAuth={(mode) => setAuthModalMode(mode)}
-        role={userSession?.role || 'buyer'}
-        roleOptions={Object.entries(roleLabels).map(([value, label]) => ({ value, label }))}
-        onChangeRole={(nextRole) => {
-          userSession?.setRole?.(nextRole)
-          setSelectedRole(nextRole)
-          showToast(`Switched active role to ${roleLabels[nextRole] || nextRole}.`, 'info')
-        }}
+        onOpenAuth={handleOpenAuth}
+        role={activeRole}
+        roleOptions={ROLE_OPTIONS}
+        onChangeRole={handleChangeRole}
       />
 
-      <Routes>
-        <Route
-  path="/"
-  element={
-    <LandingScreen
-      onNavigate={handleNavigate}
-      onOpenAuth={(mode) => setAuthModalMode(mode)}
-      onShowToast={showToast}
-    />
-  }
-/>
-        <Route
-          path="/search"
-          element={<SearchScreen onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)} />}
-        />
-        <Route
-          path="/solutions"
-          element={<SearchScreen onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)} />}
-        />
-        <Route
-          path="/discovery"
-          element={<SearchScreen onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)} />}
-        />
-        <Route
-          path="/compare"
-          element={<ComparisonScreen />}
-        />
-        <Route
-          path="/suppliers/:supplierId"
-          element={
-            <SupplierProfile
-              onBack={() => handleNavigate('/search')}
-              onShowToast={showToast}
-              onOpenVerification={(id) => handleNavigate(`/verification?supplier=${id}`)}
-            />
-          }
-        />
-        <Route
-          path="/verification"
-          element={
-            <VerificationDashboard
-              onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)}
-              onShowToast={showToast}
-            />
-          }
-        />
-        <Route
-          path="/verify"
-          element={
-            <VerificationDashboard
-              onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)}
-              onShowToast={showToast}
-            />
-          }
-        />
-        <Route
-          path="/verifier/queue"
-          element={
-            <VerificationDashboard
-              onOpenSupplier={(id) => handleNavigate(`/suppliers/${id}`)}
-              onShowToast={showToast}
-            />
-          }
-        />
-        <Route
-          path="/verifier/task/:taskId"
-          element={
-            <ProtectedRoute requiredRole="verifier">
-              <VerificationTaskDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/supplier" element={<WorkspaceLayout />}>
-          <Route index element={<WorkspaceDashboard />} />
-          <Route path="onboarding" element={<OnboardingScreen />}>
-            <Route index element={<Navigate to="organisation" replace />} />
-            <Route path=":step" element={<OnboardingStep />} />
-          </Route>
-          <Route path="portfolio" element={<PortfolioScreen />}>
-            <Route index element={<PortfolioAbout />} />
-            <Route path="capabilities" element={<PortfolioCapabilities />} />
-            <Route path="evidence" element={<PortfolioEvidence />} />
+      <Suspense fallback={<PageSkeleton />}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <LandingScreen
+                onNavigate={handleNavigate}
+                onOpenAuth={handleOpenAuth}
+                onShowToast={showToast}
+              />
+            }
+          />
+          <Route path="/search" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
+          <Route path="/solutions" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
+          <Route path="/discovery" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
+          <Route path="/compare" element={<ComparisonScreen />} />
+          <Route
+            path="/suppliers/:supplierId"
+            element={
+              <SupplierProfile
+                onBack={handleBackToSearch}
+                onShowToast={showToast}
+                onOpenVerification={handleOpenVerification}
+              />
+            }
+          />
+          <Route path="/verification" element={<VerificationDashboard onShowToast={showToast} />} />
+          <Route path="/verify" element={<VerificationDashboard onShowToast={showToast} />} />
+          <Route path="/verifier/queue" element={<Navigate to="/verification?tab=queue" replace />} />
+          <Route
+            path="/verifier/task/:taskId"
+            element={
+              <ProtectedRoute requiredRole="verifier">
+                <VerificationTaskDetail />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/supplier" element={<WorkspaceLayout />}>
+            <Route index element={<WorkspaceDashboard />} />
+            <Route path="onboarding" element={<OnboardingScreen />}>
+              <Route index element={<Navigate to="organisation" replace />} />
+              <Route path=":step" element={<OnboardingStep />} />
+            </Route>
+            <Route path="portfolio" element={<PortfolioScreen />}>
+              <Route index element={<PortfolioAbout />} />
+              <Route path="capabilities" element={<PortfolioCapabilities />} />
+              <Route path="evidence" element={<PortfolioEvidence />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
           </Route>
           <Route path="*" element={<NotFound />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+        </Routes>
+      </Suspense>
 
-      {/* Toast Notification */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
-        />
-      )}
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      {/* Auth Modal */}
       <Modal
-        isOpen={!!authModalMode}
+        isOpen={Boolean(authModalMode)}
         onClose={() => setAuthModalMode(null)}
         title={authModalMode === 'login' ? 'Log In to Supify' : 'Create Supify Account'}
       >
-               <form
+        <form
           onSubmit={(e) => {
             e.preventDefault()
             userSession?.setRole?.(selectedRole)
@@ -165,20 +145,8 @@ export default function App() {
           }}
           className="flex flex-col gap-4 text-sm"
         >
-          <FormField
-            name="email"
-            label="Work Email"
-            type="email"
-            required
-            placeholder="procurement@enterprise.com"
-          />
-          <FormField
-            name="password"
-            label="Password"
-            type="password"
-            required
-            placeholder="••••••••••••"
-          />
+          <FormField name="email" label="Work Email" type="email" required placeholder="procurement@enterprise.com" />
+          <FormField name="password" label="Password" type="password" required placeholder="••••••••••••" />
           <FormField
             name="role"
             label="Login as"

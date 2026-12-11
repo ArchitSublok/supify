@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
 import { createInitialState, workspaceReducer } from './workspaceReducer.js'
 import { validateEvidence, validateValues } from './validation.js'
@@ -48,7 +48,7 @@ export function WorkspaceProvider({ children, repository = supplierRepository })
     }
   }, [load])
 
-  async function upload(id) {
+  const upload = useCallback(async (id) => {
     const file = files.current.get(id)
     if (!file || submitLock.current) return
     uploads.current.get(id)?.abort()
@@ -67,9 +67,9 @@ export function WorkspaceProvider({ children, repository = supplierRepository })
     } finally {
       if (uploads.current.get(id) === controller) uploads.current.delete(id)
     }
-  }
+  }, [repository])
 
-  function addFiles(selectedFiles) {
+  const addFiles = useCallback((selectedFiles) => {
     if (submitLock.current) return
     for (const file of selectedFiles) {
       const id = crypto.randomUUID()
@@ -80,17 +80,17 @@ export function WorkspaceProvider({ children, repository = supplierRepository })
       } })
       if (!error) upload(id)
     }
-  }
+  }, [upload])
 
-  function removeFile(id) {
+  const removeFile = useCallback((id) => {
     if (submitLock.current) return
     uploads.current.get(id)?.abort()
     uploads.current.delete(id)
     files.current.delete(id)
     dispatch({ type: 'ATTACHMENT_REMOVED', id })
-  }
+  }, [])
 
-  async function submit() {
+  const submit = useCallback(async () => {
     if (submitLock.current || latest.current.submit.status === 'pending' || latest.current.load.status !== 'success') return
     const snapshot = latest.current
     const errors = validateValues(snapshot.values)
@@ -121,7 +121,7 @@ export function WorkspaceProvider({ children, repository = supplierRepository })
     } finally {
       submitLock.current = false
     }
-  }
+  }, [repository, saveDraft])
 
   const isDirty = state.load.status === 'success' && state.revision !== state.savedRevision
   useEffect(() => {
@@ -132,10 +132,12 @@ export function WorkspaceProvider({ children, repository = supplierRepository })
     return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [isDirty, state.submit.status])
 
-  return (
-    <WorkspaceContext.Provider value={{ state, dispatch, isDirty, repository, saveDraft, submit,
-      retryLoad: () => load(), resetDraft: () => load(true), addFiles, removeFile, retryUpload: upload }}>
-      {children}
-    </WorkspaceContext.Provider>
+  const retryLoad = useCallback(() => load(), [load])
+  const resetDraft = useCallback(() => load(true), [load])
+  const contextValue = useMemo(
+    () => ({ state, dispatch, isDirty, repository, saveDraft, submit, retryLoad, resetDraft, addFiles, removeFile, retryUpload: upload }),
+    [state, isDirty, repository, saveDraft, submit, retryLoad, resetDraft, addFiles, removeFile, upload],
   )
+
+  return <WorkspaceContext.Provider value={contextValue}>{children}</WorkspaceContext.Provider>
 }
