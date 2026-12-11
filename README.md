@@ -10,9 +10,9 @@ It exists because of one problem: a buyer cannot cheaply tell whether a supplier
 
 ## What is built right now
 
-1. **React Frontend (`src/`)** — interactive SPA powered by Vite, React, React Router, Tailwind CSS, and Zustand using HTTP fixtures in `public/data/*.json` ([Frontend architecture](docs/architecture.md)).
-2. **Java Backend & CLI (`backend/`)** — 13-file pure-Java CLI across 4 packages (`model`, `dao`, `service`, `app`) built around one shared `SupifyPlatform`, implementing Supplier CRUD with `data/suppliers.csv` persistence, the 4-layer verification spine (`Claim -> Evidence -> VerificationCheck -> Attestation`), background `ExpiryThread`, Comparator search & sort, `FileHelper` CSV & audit log I/O, and checked `SupifyException` ([Backend architecture](docs/backend-architecture.md)).
-3. **MySQL 8.0 Database (`db/`)** — simple 5-table schema (`supplier`, `claim`, `evidence`, `verification_check`, `attestation`), sample seed data, and `setup_mysql.bat` ([Database ER architecture](docs/database-architecture.md)).
+1. **React Frontend (`src/`)** — interactive SPA powered by Vite, React 19, React Router 6, Tailwind CSS, and Zustand with route-level code splitting, debounced URL search, pagination & infinite scroll, live GLEIF/REST Countries APIs, and 43 Vitest/RTL tests ([Frontend architecture](docs/frontend-architecture.md)).
+2. **Java Backend & CLI (`backend/`)** — 13-file pure-Java CLI across 4 packages (`model`, `dao`, `service`, `app`) built around one shared `SupifyPlatform`, implementing Supplier CRUD with `data/suppliers.csv` persistence, the 4-layer verification spine (`Claim -> Evidence -> VerificationCheck -> Attestation`), background `ExpiryThread`, Comparator search & sort, `FileHelper` CSV & audit log I/O, and checked `SupifyException` ([System & backend architecture](docs/system-architecture.md)).
+3. **MySQL 8.0 Database (`db/`)** — simple 5-table schema (`supplier`, `claim`, `evidence`, `verification_check`, `attestation`), sample seed data, and `setup_mysql.bat` ([Database ER architecture](docs/system-architecture.md#3-mysql-80-database-architecture-db)).
 
 | You can... | Where |
 | --- | --- |
@@ -21,10 +21,10 @@ It exists because of one problem: a buyer cannot cheaply tell whether a supplier
 | Inspect any claim to see its evidence on record — deep-linkable via `?claim=` | `/suppliers/kalyani-textiles?claim=gst_registration` |
 | Shortlist suppliers and compare them side by side, shareable set | `/compare?ids=a,b,c` |
 | Onboard as a supplier through a 4-step wizard that saves your draft locally at every field | `/supplier/onboarding/organisation` |
-| Work a verifier queue filtered by state, open a task, and record a review decision | `/verify/queue` |
+| Work a verifier queue, inspect live GLEIF registry checks, and approve attestations | `/verification?tab=queue` |
 | Hit an unknown address, supplier, or task and get a designed 404 / not-found state | `/nonsense` |
 
-Consoles are role-protected: buyer, supplier, and verifier. Switch roles with the avatar button in the header and try opening `/verify/queue` as a buyer.
+Consoles are role-protected: buyer, supplier, and verifier. Switch roles with the Role dropdown in the header.
 
 ## Try it
 
@@ -114,15 +114,11 @@ These come from the design docs and are visible in the running app:
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — working rules, invariants, layer structure, and project status
-- [`docs/setup.md`](docs/setup.md) — local setup, batch runners, and MySQL instructions
-- [`docs/understanding.md`](docs/understanding.md) — problem framing, design axioms, domain and trust model
-- [`docs/architecture.md`](docs/architecture.md) — frontend architecture: layers, state, contracts
-- [`docs/backend-architecture.md`](docs/backend-architecture.md) — Java 4-package layout and class diagrams
-- [`docs/database-architecture.md`](docs/database-architecture.md) — MySQL 8.0 5-table ER diagram and schema overview
+- [`docs/AGENTS.md`](docs/AGENTS.md) — working rules, 12 non-negotiable invariants, layer structure, and conventions
+- [`docs/frontend-architecture.md`](docs/frontend-architecture.md) — React frontend layers, performance, design tokens, data contract, and syllabus topic map
+- [`docs/system-architecture.md`](docs/system-architecture.md) — domain & trust model, Java 13-file backend UML/lifecycle, and MySQL 8.0 5-table ER schema
 - [`backend/README.md`](backend/README.md) — Java backend compilation, `.bat` runners, and CLI flows
 - [`db/README.md`](db/README.md) — MySQL 5-table schema, seed data, and `setup_mysql.bat`
-- [`docs/contract/supplier-api.md`](docs/contract/supplier-api.md) — the data contract the fixtures satisfy
 
 ## Status
 
