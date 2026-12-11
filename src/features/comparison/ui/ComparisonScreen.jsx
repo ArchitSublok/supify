@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { TrustBand } from '../../../entities/trust/ui/TrustBand'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
+import { useDebounce } from '../../../shared/hooks/useDebounce'
 
 export function ComparisonScreen() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -9,6 +10,7 @@ export function ComparisonScreen() {
   const [hasError, setHasError] = useState(false)
   const [retryToken, setRetryToken] = useState(0)
   const [filterQuery, setFilterQuery] = useState('')
+  const debouncedFilter = useDebounce(filterQuery, 200)
 
   useEffect(() => {
     let cancelled = false
@@ -41,15 +43,15 @@ export function ComparisonScreen() {
 
   const filteredSuppliers = useMemo(() => {
     if (!suppliers) return []
-    if (!filterQuery.trim()) return suppliers
-    const q = filterQuery.toLowerCase()
+    if (!debouncedFilter.trim()) return suppliers
+    const q = debouncedFilter.toLowerCase()
     return suppliers.filter(
       (s) =>
         s.tradeName.toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
         s.location.toLowerCase().includes(q),
     )
-  }, [suppliers, filterQuery])
+  }, [suppliers, debouncedFilter])
 
   const toggleId = useCallback(
     (supplierId) => {

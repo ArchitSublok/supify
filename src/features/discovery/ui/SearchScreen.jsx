@@ -1,72 +1,118 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SupplierCard } from '../../../entities/supplier/ui/SupplierCard'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
+import { useDebounce } from '../../../shared/hooks/useDebounce'
+import { useInfiniteScroll } from '../../../shared/hooks/useInfiniteScroll'
+import { Pagination } from '../../../shared/ui/Pagination'
+import { CardGridSkeleton } from '../../../shared/ui/Skeleton'
+
+const PAGE_SIZE = 6
+const BANDS = [
+  { id: '', label: 'All' },
+  { id: 'audited', label: 'Audited' },
+  { id: 'verified', label: 'Verified' },
+  { id: 'basic', label: 'Basic' },
+  { id: 'unverified', label: 'Unverified' },
+]
 
 export function SearchScreen({ onOpenSupplier = null }) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') || ''
+  const band = searchParams.get('band') || ''
+  const region = searchParams.get('region') || 'All Regions'
+  const industry = searchParams.get('industry') || 'All Industries'
+  const certs = searchParams.get('certs') || ''
+  const leadMax = searchParams.get('lead_max') || ''
+  const sortBy = searchParams.get('sort') || 'relevance'
+  const viewMode = searchParams.get('view') === 'stream' ? 'stream' : 'pages'
+  const page = Math.max(1, Number(searchParams.get('page')) || 1)
+  const isSelectToVerifyPrompt = searchParams.get('prompt') === 'select_to_verify'
+
+  const [searchInput, setSearchInput] = useState(urlQuery)
+  const debouncedInput = useDebounce(searchInput, 250)
+
   const [suppliers, setSuppliers] = useState([])
+  const [total, setTotal] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [streamLimit, setStreamLimit] = useState(PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [retryCount, setRetryCount] = useState(0)
 
-  const query = searchParams.get('q') || ''
-  const band = searchParams.get('band') || ''
-  const region = searchParams.get('region') || 'All Regions'
-  const industry = searchParams.get('industry') || 'All Industries'
-  const sortBy = searchParams.get('sort') || 'relevance'
-  const isSelectToVerifyPrompt = searchParams.get('prompt') === 'select_to_verify'
-  const [extraFilter, setExtraFilter] = useState('')
+  // Keep local input synced if URL changes via back/forward or reset
+  useEffect(() => { setSearchInput(urlQuery) }, [urlQuery])
+
+  const updateParams = useCallback((next, { resetPage = true } = {}) => {
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev)
+      updated.delete('prompt')
+      if (resetPage && !('page' in next)) updated.delete('page')
+      Object.entries(next).forEach(([key, value]) => {
+        if (value && value !== 'All Regions' && value !== 'All Industries' && value !== 'relevance' && value !== 'pages' && value !== 1) {
+          updated.set(key, String(value))
+        } else {
+          updated.delete(key)
+        }
+      })
+      return updated
+    })
+  }, [setSearchParams])
+
+  // Push debounced input to URL ?q=
+  useEffect(() => {
+    if (debouncedInput === urlQuery) return
+    updateParams({ q: debouncedInput })
+  }, [debouncedInput, urlQuery, updateParams])
+
+  // Reset stream size when filters change
+  useEffect(() => { setStreamLimit(PAGE_SIZE) }, [urlQuery, band, region, industry, certs, leadMax, sortBy, viewMode])
 
   useEffect(() => {
+    const controller = new AbortController()
     setLoading(true)
     setError(null)
-    supplierRepository
-      .search({ query, band, region, industry, sortBy })
-      .then((data) => {
-        let res = data
-        if (extraFilter === 'iso_9001') {
-          res = res.filter((s) => s.claims.some((c) => c.key.includes('iso') || c.label.includes('ISO')))
-        } else if (extraFilter === 'lead_time_fast') {
-          res = res.filter((s) => {
-            const num = parseInt(s.leadTime) || 99
-            return num <= 14
-          })
-        }
-        setSuppliers(res)
+    const filters = { query: urlQuery, band, region, industry, certs, leadMax, sortBy }
+    const request = viewMode === 'stream'
+      ? supplierRepository.search(filters, { signal: controller.signal }).then((all) => ({
+          items: all.slice(0, streamLimit),
+          total: all.length,
+          totalPages: Math.max(1, Math.ceil(all.length / PAGE_SIZE)),
+        }))
+      : supplierRepository.searchPage({ ...filters, page, pageSize: PAGE_SIZE }, { signal: controller.signal })
+
+    request
+      .then((res) => {
+        if (controller.signal.aborted) return
+        setSuppliers(res.items)
+        setTotal(res.total)
+        setTotalPages(res.totalPages)
         setLoading(false)
       })
       .catch((err) => {
+        if (controller.signal.aborted || err?.kind === 'aborted') return
         setSuppliers([])
+        setTotal(0)
         setError(err?.message || 'Unable to scan supplier repository. Please try again.')
         setLoading(false)
       })
-  }, [query, band, region, industry, sortBy, extraFilter, retryCount])
 
-  function updateParams(next) {
-    const updated = new URLSearchParams(searchParams)
-    // Remove prompt parameter on user interaction
-    updated.delete('prompt')
-    Object.entries(next).forEach(([key, value]) => {
-      if (value && value !== 'All Regions' && value !== 'All Industries' && value !== 'relevance') {
-        updated.set(key, value)
-      } else {
-        updated.delete(key)
-      }
-    })
-    setSearchParams(updated)
-  }
+    return () => controller.abort()
+  }, [urlQuery, band, region, industry, certs, leadMax, sortBy, page, viewMode, streamLimit, retryCount])
+
+  const hasMoreStream = viewMode === 'stream' && suppliers.length < total
+  const loadMore = useCallback(() => setStreamLimit((n) => n + PAGE_SIZE), [])
+  const sentinelRef = useInfiniteScroll({ hasMore: hasMoreStream, loading, onLoadMore: loadMore })
 
   const clearAllFilters = () => {
-    setExtraFilter('')
+    setSearchInput('')
     setSearchParams({})
   }
 
-  const hasActiveFilters = query || band || (region && region !== 'All Regions') || (industry && industry !== 'All Industries') || extraFilter
+  const hasActiveFilters = Boolean(urlQuery || band || region !== 'All Regions' || industry !== 'All Industries' || certs || leadMax)
 
   return (
     <main className="flex-grow w-full max-w-container-max mx-auto px-lg py-8 md:py-12 flex flex-col gap-8">
-      {/* Informative Banner when user clicked Verification tab without selecting a supplier */}
       {isSelectToVerifyPrompt && (
         <div className="bg-brand-mint/25 border-2 border-brand-teal/30 rounded-2xl p-4 md:p-5 flex items-center justify-between gap-4 shadow-sm animate-fadeIn">
           <div className="flex items-center gap-3">
@@ -74,24 +120,18 @@ export function SearchScreen({ onOpenSupplier = null }) {
               <span className="material-symbols-outlined text-xl" data-fill="true">verified</span>
             </div>
             <div>
-              <h3 className="font-title-md text-sm md:text-base font-bold text-primary">
-                Select a Supplier to Run Verification
-              </h3>
+              <h3 className="font-title-md text-sm md:text-base font-bold text-primary">Select a Supplier to Run Verification</h3>
               <p className="text-xs text-on-surface-variant">
-                Browse our verified partner solutions below and click <strong className="text-brand-teal font-bold">"Verify"</strong> on any card to view their live audit run.
+                Click <strong className="text-brand-teal font-bold">"Verify"</strong> on any card to open their live audit run.
               </p>
             </div>
           </div>
-          <button
-            onClick={() => updateParams({})}
-            className="text-primary hover:bg-black/5 p-1.5 rounded-lg transition-colors"
-          >
+          <button type="button" onClick={() => updateParams({})} aria-label="Dismiss banner" className="text-primary hover:bg-black/5 p-1.5 rounded-lg">
             <span className="material-symbols-outlined text-sm">close</span>
           </button>
         </div>
       )}
 
-      {/* Header & Subtitle */}
       <section className="flex flex-col gap-lg">
         <div className="flex flex-col md:flex-row gap-md items-start md:items-center justify-between">
           <div>
@@ -100,21 +140,15 @@ export function SearchScreen({ onOpenSupplier = null }) {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-body-muted">Standing:</span>
-            <div className="flex flex-wrap gap-1 bg-surface-card p-1 rounded-xl border border-hairline">
-              {[
-                { id: '', label: 'All' },
-                { id: 'verified', label: 'Verified' },
-                { id: 'audited', label: 'Audited' },
-                { id: 'basic', label: 'Basic' },
-                { id: 'unverified', label: 'Unverified' },
-              ].map((b) => (
+            <div className="flex flex-wrap gap-1 bg-surface-card p-1 rounded-xl border border-hairline" role="group" aria-label="Trust band filter">
+              {BANDS.map((b) => (
                 <button
                   key={b.id}
+                  type="button"
+                  aria-pressed={band === b.id}
                   onClick={() => updateParams({ band: b.id })}
                   className={`text-xs px-3 py-1.5 rounded-lg font-button transition-colors ${
-                    band === b.id
-                      ? 'bg-primary text-on-primary font-bold shadow-sm'
-                      : 'text-primary hover:bg-surface-variant'
+                    band === b.id ? 'bg-primary text-on-primary font-bold shadow-sm' : 'text-primary hover:bg-surface-variant'
                   }`}
                 >
                   {b.label}
@@ -127,19 +161,22 @@ export function SearchScreen({ onOpenSupplier = null }) {
         {/* Search & Filter Bar */}
         <div className="bg-surface-card rounded-xl border border-hairline p-lg flex flex-col lg:flex-row gap-md items-end shadow-sm">
           <div className="w-full lg:flex-1">
-            <label className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Search</label>
+            <label htmlFor="supplier-search" className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Search</label>
             <div className="relative">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-body-muted">search</span>
+              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-body-muted" aria-hidden="true">search</span>
               <input
-                className="w-full pl-10 pr-4 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors font-body-md text-body-md text-primary placeholder:text-body-muted"
+                id="supplier-search"
+                className="w-full pl-10 pr-8 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors font-body-md text-body-md text-primary placeholder:text-body-muted"
                 placeholder="Search by name, material, capability, or keyword..."
                 type="text"
-                value={query}
-                onChange={(e) => updateParams({ q: e.target.value })}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
               />
-              {query && (
+              {searchInput && (
                 <button
-                  onClick={() => updateParams({ q: '' })}
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => { setSearchInput(''); updateParams({ q: '' }) }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-body-muted hover:text-primary"
                 >
                   <span className="material-symbols-outlined text-sm">close</span>
@@ -149,9 +186,10 @@ export function SearchScreen({ onOpenSupplier = null }) {
           </div>
 
           <div className="w-full lg:w-48">
-            <label className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Region</label>
+            <label htmlFor="region-filter" className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Region</label>
             <select
-              className="w-full px-4 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors font-body-md text-body-md text-primary cursor-pointer"
+              id="region-filter"
+              className="w-full px-4 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary font-body-md text-body-md text-primary cursor-pointer"
               value={region}
               onChange={(e) => updateParams({ region: e.target.value })}
             >
@@ -163,10 +201,11 @@ export function SearchScreen({ onOpenSupplier = null }) {
             </select>
           </div>
 
-          <div className="w-full lg:w-48">
-            <label className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Industry</label>
+          <div className="w-full lg:w-52">
+            <label htmlFor="industry-filter" className="block text-body-sm font-body-sm font-semibold text-primary mb-xs">Industry</label>
             <select
-              className="w-full px-4 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors font-body-md text-body-md text-primary cursor-pointer"
+              id="industry-filter"
+              className="w-full px-4 py-3 bg-background border border-hairline rounded-lg focus:outline-none focus:border-primary font-body-md text-body-md text-primary cursor-pointer"
               value={industry}
               onChange={(e) => updateParams({ industry: e.target.value })}
             >
@@ -179,127 +218,125 @@ export function SearchScreen({ onOpenSupplier = null }) {
               <option value="Sheet-metal fabrication">Sheet-metal Fabrication</option>
             </select>
           </div>
-
-          <div className="w-full lg:w-auto">
-            <button
-              onClick={() => {}}
-              className="w-full lg:w-auto inline-flex items-center justify-center gap-xs font-button text-button text-on-primary bg-primary px-6 py-3 rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap shadow-sm font-bold"
-            >
-              <span className="material-symbols-outlined text-sm">filter_list</span>
-              Apply Filters
-            </button>
-          </div>
         </div>
 
-        {/* Active Filter Pills */}
+        {/* URL-Synced Quick Filter Pills */}
         <div className="flex gap-xs flex-wrap items-center text-xs">
-          <span className="text-body-muted font-medium mr-1">Active filters:</span>
-          {query && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-surface-strong rounded-full text-primary font-medium">
-              Query: "{query}"
-              <button onClick={() => updateParams({ q: '' })} className="hover:text-error transition-colors">
-                <span className="material-symbols-outlined text-xs">close</span>
-              </button>
-            </span>
-          )}
-          {region !== 'All Regions' && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-surface-strong rounded-full text-primary font-medium">
-              Region: {region}
-              <button onClick={() => updateParams({ region: 'All Regions' })} className="hover:text-error transition-colors">
-                <span className="material-symbols-outlined text-xs">close</span>
-              </button>
-            </span>
-          )}
-          {industry !== 'All Industries' && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-surface-strong rounded-full text-primary font-medium">
-              Industry: {industry}
-              <button onClick={() => updateParams({ industry: 'All Industries' })} className="hover:text-error transition-colors">
-                <span className="material-symbols-outlined text-xs">close</span>
-              </button>
-            </span>
-          )}
-          {band && (
-            <span className="inline-flex items-center gap-1 px-3 py-1 bg-surface-strong rounded-full text-primary font-medium">
-              Trust: {band}
-              <button onClick={() => updateParams({ band: '' })} className="hover:text-error transition-colors">
-                <span className="material-symbols-outlined text-xs">close</span>
-              </button>
-            </span>
-          )}
+          <span className="text-body-muted font-medium mr-1">Filters:</span>
           <button
-            onClick={() => setExtraFilter(extraFilter === 'iso_9001' ? '' : 'iso_9001')}
+            type="button"
+            aria-pressed={certs === 'iso'}
+            onClick={() => updateParams({ certs: certs === 'iso' ? '' : 'iso' })}
             className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-medium transition-colors ${
-              extraFilter === 'iso_9001' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-strong text-primary hover:bg-surface-variant'
+              certs === 'iso' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-strong text-primary hover:bg-surface-variant'
             }`}
           >
             <span>ISO 9001</span>
-            {extraFilter === 'iso_9001' && <span className="material-symbols-outlined text-xs">check</span>}
+            {certs === 'iso' && <span className="material-symbols-outlined text-xs">check</span>}
           </button>
           <button
-            onClick={() => setExtraFilter(extraFilter === 'lead_time_fast' ? '' : 'lead_time_fast')}
+            type="button"
+            aria-pressed={leadMax === '14'}
+            onClick={() => updateParams({ lead_max: leadMax === '14' ? '' : '14' })}
             className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-medium transition-colors ${
-              extraFilter === 'lead_time_fast' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-strong text-primary hover:bg-surface-variant'
+              leadMax === '14' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-strong text-primary hover:bg-surface-variant'
             }`}
           >
-            <span>Lead Time &lt; 14 days</span>
-            {extraFilter === 'lead_time_fast' && <span className="material-symbols-outlined text-xs">check</span>}
+            <span>Lead Time ≤ 14 days</span>
+            {leadMax === '14' && <span className="material-symbols-outlined text-xs">check</span>}
           </button>
-
           {hasActiveFilters && (
-            <button
-              onClick={clearAllFilters}
-              className="text-brand-coral hover:underline font-semibold ml-2"
-            >
+            <button type="button" onClick={clearAllFilters} className="text-brand-coral hover:underline font-semibold ml-2">
               Reset All
             </button>
           )}
         </div>
       </section>
 
-      {/* Results Grid Section - ordered uniform grid */}
+      {/* Results Header + Sort + View Mode */}
       <section>
-        <div className="mb-4 flex justify-between items-center">
+        <div className="mb-4 flex flex-wrap justify-between items-center gap-3">
           <p className="text-body-md font-body-md text-body-muted font-medium">
-            Showing <strong className="text-primary font-bold">{suppliers.length}</strong> verified supplier solutions
+            Showing <strong className="text-primary font-bold">{suppliers.length}</strong> of <strong className="text-primary font-bold">{total}</strong> suppliers
           </p>
-          <div className="flex items-center gap-xs">
-            <span className="text-body-sm font-body-sm text-body-muted">Sort by:</span>
-            <select
-              className="bg-transparent border-none text-primary font-body-sm font-semibold focus:ring-0 cursor-pointer text-sm"
-              value={sortBy}
-              onChange={(e) => updateParams({ sort: e.target.value })}
-            >
-              <option value="relevance">Relevance</option>
-              <option value="rating">Rating (High to Low)</option>
-              <option value="leadTime">Lead Time (Shortest)</option>
-              <option value="moq">MOQ (Lowest)</option>
-            </select>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1 bg-surface-card border border-hairline rounded-lg p-0.5 text-xs" role="group" aria-label="List mode">
+              <button
+                type="button"
+                aria-pressed={viewMode === 'pages'}
+                onClick={() => updateParams({ view: 'pages' }, { resetPage: false })}
+                className={`px-2.5 py-1 rounded font-semibold ${viewMode === 'pages' ? 'bg-primary text-on-primary' : 'text-primary'}`}
+              >
+                Pages
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'stream'}
+                onClick={() => updateParams({ view: 'stream', page: 1 })}
+                className={`px-2.5 py-1 rounded font-semibold ${viewMode === 'stream' ? 'bg-primary text-on-primary' : 'text-primary'}`}
+              >
+                Infinite Scroll
+              </button>
+            </div>
+            <div className="flex items-center gap-xs">
+              <label htmlFor="sort-select" className="text-body-sm font-body-sm text-body-muted">Sort by:</label>
+              <select
+                id="sort-select"
+                className="bg-transparent border-none text-primary font-body-sm font-semibold focus:ring-0 cursor-pointer text-sm"
+                value={sortBy}
+                onChange={(e) => updateParams({ sort: e.target.value })}
+              >
+                <option value="relevance">Relevance</option>
+                <option value="rating">Rating (High to Low)</option>
+                <option value="leadTime">Lead Time (Shortest)</option>
+                <option value="moq">MOQ (Lowest)</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center bg-surface-card rounded-2xl border border-hairline text-body-muted">
-            <span className="material-symbols-outlined text-4xl animate-spin mb-2">progress_activity</span>
-            <p>Scanning verified supplier records...</p>
-          </div>
+          <CardGridSkeleton count={PAGE_SIZE} />
         ) : error ? (
-          <div className="p-12 text-center bg-surface-card border-2 border-dashed border-error/40 rounded-2xl flex flex-col items-center gap-3">
+          <div role="alert" className="p-12 text-center bg-surface-card border-2 border-dashed border-error/40 rounded-2xl flex flex-col items-center gap-3">
             <span className="material-symbols-outlined text-5xl text-error">error_outline</span>
             <h3 className="font-title-lg text-title-lg text-primary font-bold">Unable to load suppliers</h3>
             <p className="text-body-muted max-w-md">{error}</p>
             <button
-              onClick={() => setRetryCount((c) => c + 1)}
+              type="button"
+              onClick={() => { supplierRepository.clearCache(); setRetryCount((c) => c + 1) }}
               className="font-button text-button bg-primary text-on-primary px-5 py-2.5 rounded-lg mt-2 font-bold"
             >
               Retry Search
             </button>
           </div>
         ) : suppliers.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
-            {suppliers.map((supplier) => (
-              <SupplierCard key={supplier.id} supplier={supplier} onOpen={onOpenSupplier} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
+              {suppliers.map((supplier) => (
+                <SupplierCard key={supplier.id} supplier={supplier} onOpen={onOpenSupplier} />
+              ))}
+            </div>
+            {viewMode === 'pages' ? (
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                totalItems={total}
+                pageSize={PAGE_SIZE}
+                onPageChange={(nextPage) => updateParams({ page: nextPage }, { resetPage: false })}
+              />
+            ) : (
+              <div ref={sentinelRef} className="mt-8 text-center">
+                {hasMoreStream ? (
+                  <button type="button" onClick={loadMore} className="workspace-secondary">
+                    Load more suppliers ({total - suppliers.length} remaining)
+                  </button>
+                ) : (
+                  <p className="text-xs text-body-muted">All {total} matching suppliers loaded.</p>
+                )}
+              </div>
+            )}
+          </>
         ) : (
           <div className="p-12 text-center bg-surface-card border-2 border-dashed border-hairline rounded-2xl flex flex-col items-center gap-3">
             <span className="material-symbols-outlined text-5xl text-brand-coral">search_off</span>
@@ -307,10 +344,7 @@ export function SearchScreen({ onOpenSupplier = null }) {
             <p className="text-body-muted max-w-md">
               Try adjusting your query, switching regions, or resetting your filter criteria to see available partners.
             </p>
-            <button
-              onClick={clearAllFilters}
-              className="font-button text-button bg-primary text-on-primary px-5 py-2.5 rounded-lg mt-2 font-bold"
-            >
+            <button type="button" onClick={clearAllFilters} className="font-button text-button bg-primary text-on-primary px-5 py-2.5 rounded-lg mt-2 font-bold">
               Clear All Filters
             </button>
           </div>
