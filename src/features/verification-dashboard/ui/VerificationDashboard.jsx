@@ -5,7 +5,6 @@ import { supplierRepository } from '../../../shared/api/supplierRepository'
 import { lookupLegalEntity } from '../../../shared/api/externalRegistryClient'
 import { Tabs } from '../../../shared/ui/Tabs'
 import { PageSkeleton } from '../../../shared/ui/Skeleton'
-import { downloadVerificationPDF } from '../lib/downloadVerificationPDF'
 import { TrustScoreCard } from './TrustScoreCard'
 import { VerificationStepper } from './VerificationStepper'
 import { ExternalRegistryPanel } from './ExternalRegistryPanel'
@@ -129,8 +128,9 @@ export function VerificationDashboard({ onShowToast }) {
     onShowToast?.(`Supplier verification for ${verifySupplier?.tradeName} approved and appended to immutable ledger!`)
   }
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     if (!verifySupplier) return
+    const { downloadVerificationPDF } = await import('../lib/downloadVerificationPDF')
     downloadVerificationPDF(verifySupplier, verifySupplier.trust?.overallScore || 0)
     onShowToast?.(`Verification dossier for ${verifySupplier.tradeName} downloaded successfully!`)
   }

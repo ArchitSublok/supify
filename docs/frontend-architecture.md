@@ -21,10 +21,12 @@ src/shared/      Domain-ignorant primitives & infra: Modal, Tabs, Dropdown, Toas
 ```
 
 **Bundle & Speed Optimizations:**
-- **Console/route code splitting** via `React.lazy` + `<Suspense fallback={<PageSkeleton />}>` in `src/app/App.jsx` (`index.js` is ~6.7 kB gzip; each screen loads on demand in 3–10 kB gzip).
+- **Console/route code splitting** via `React.lazy` + `<Suspense fallback={<PageSkeleton />}>` in `src/app/App.jsx` (`index.js` is ~6.8 kB gzip; each screen loads on demand in 3–10 kB gzip).
+- **On-demand PDF chunking**: `downloadVerificationPDF.js` is dynamically imported via `await import(...)` only when the verifier clicks **Download PDF**.
+- **Prefetch on intent**: Hovering or focusing nav links in `Header.jsx` preloads the target route JS chunk and warms `supplierRepository.prefetch()` before click; `index.html` preloads `/data/suppliers.json` and narrows Material Symbols font axes.
 - **Vendor chunking** (`react-vendor`, `state`) in `vite.config.js` (`manualChunks`).
-- **In-memory caching** in `supplierRepository.js` (suppliers & tasks JSON fetched once per session) and `externalRegistryClient.js` (`countryCache` `Map`).
-- **Zero artificial latency by default** (`VITE_SIMULATED_LATENCY_MS=0` in `src/shared/config/env.js`).
+- **In-flight Promise deduplication & caching** in `supplierRepository.js` (`suppliersPromise`, `tasksPromise`) and `externalRegistryClient.js` (`countryCache` `Map`).
+- **Zero artificial latency by default** (`VITE_SIMULATED_LATENCY_MS=0` in `src/shared/config/env.js`) and `content-visibility: auto` (`.cv-auto`) on supplier card grids.
 - **Re-render control**: `React.memo` on `SupplierCard`, `ClaimRow`, `TrustBand`, `TrustScoreCard`, `VerificationStepper`, `ExternalRegistryPanel`; memoized Context values & callbacks in `UserRoleContext.jsx`, `WorkspaceContext.jsx`, and `App.jsx`.
 
 ---

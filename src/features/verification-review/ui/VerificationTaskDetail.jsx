@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import { ClaimRow } from '../../../entities/claim/ui/ClaimRow'
 import { TrustBand } from '../../../entities/trust/ui/TrustBand'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
+import { PageSkeleton } from '../../../shared/ui/Skeleton'
 
-const decisions = [
+const DECISIONS = [
   { key: 'needs_more_info', label: 'Request more info', copy: 'The supplier has been asked for additional evidence.' },
   { key: 'rejected', label: 'Reject claim', copy: 'The claim has been marked as not established.' },
   { key: 'attested', label: 'Attest', copy: 'An attestation has been proposed from the reviewed evidence.' },
@@ -18,108 +19,93 @@ export function VerificationTaskDetail() {
   const [decision, setDecision] = useState(null)
 
   useEffect(() => {
-    let cancelled = false
-    async function loadTask() {
-      setStatus('loading')
-      setDecision(null)
-      try {
-        const result = await supplierRepository.getVerificationTask(taskId)
-        if (cancelled) return
+    const controller = new AbortController()
+    setStatus('loading')
+    setDecision(null)
+    supplierRepository
+      .getVerificationTask(taskId, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return
         setTask(result)
         setStatus(result ? 'ready' : 'missing')
-      } catch {
-        if (!cancelled) setStatus('error')
-      }
-    }
-    loadTask()
-    return () => {
-      cancelled = true
-    }
+      })
+      .catch(() => { if (!controller.signal.aborted) setStatus('error') })
+    return () => controller.abort()
   }, [taskId, retryToken])
 
-  if (status === 'loading') {
-    return <main className="page verifier-page"><div className="loading-card">Loading review task…</div></main>
-  }
+  if (status === 'loading') return <PageSkeleton />
 
   if (status === 'error') {
     return (
-      <main className="page verifier-page">
-        <div className="empty-state">
-          <span aria-hidden="true">⚠</span>
-          <h2>Could not load this review task</h2>
-          <p>The request failed. Check your connection and try again.</p>
-          <button className="button" onClick={() => setRetryToken((token) => token + 1)}>Try again</button>
-        </div>
+      <main className="flex-grow max-w-container-max mx-auto px-lg py-16 text-center space-y-3">
+        <h2 className="font-title-lg text-lg font-bold text-primary">Could not load this review task</h2>
+        <button type="button" className="workspace-primary" onClick={() => setRetryToken((t) => t + 1)}>Try again</button>
       </main>
     )
   }
 
-  if (status === 'missing') {
+  if (status === 'missing' || !task) {
     return (
-      <main className="page verifier-page">
-        <div className="empty-state">
-          <span aria-hidden="true">⊘</span>
-          <h2>No such review task</h2>
-          <p>The task may have been completed or reassigned.</p>
-          <Link className="workspace-primary mt-4" to="/verification?tab=queue">Back to queue</Link>
-        </div>
+      <main className="flex-grow max-w-container-max mx-auto px-lg py-16 text-center space-y-3">
+        <h2 className="font-title-lg text-lg font-bold text-primary">No such review task</h2>
+        <Link className="workspace-primary" to="/verification?tab=queue">Back to queue</Link>
       </main>
     )
   }
 
-  const claim = task.supplier.claims.find((entry) => entry.key === task.claimKey)
-  const chosen = decisions.find((option) => option.key === decision)
+  const claim = task.supplier?.claims.find((entry) => entry.key === task.claimKey)
+  const chosen = DECISIONS.find((option) => option.key === decision)
 
   return (
-    <main className="page verifier-page">
-      <Link className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline mb-4" to="/verification?tab=queue">← Back to queue</Link>
-      <section className="profile-header">
-        <div className="supplier-mark supplier-mark--large">{task.supplier.tradeName.slice(0, 1)}</div>
-        <div className="profile-header__copy">
-          <p className="eyebrow">{task.id} · {task.supplier.category}</p>
-          <h1>{task.claimLabel}</h1>
-          <p>{task.supplier.legalName}</p>
+    <main className="flex-grow w-full max-w-container-max mx-auto px-lg py-8 md:py-12 space-y-6">
+      <Link className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline" to="/verification?tab=queue">
+        ← Back to queue
+      </Link>
+
+      <section className="bg-surface-card border border-hairline rounded-2xl p-6 flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase text-brand-teal">{task.id} · {task.supplier?.category}</p>
+          <h1 className="font-display-md text-2xl font-bold text-primary">{task.claimLabel}</h1>
+          <p className="text-xs text-body-muted">{task.supplier?.legalName}</p>
         </div>
-        <TrustBand trust={task.supplier.trust} compact />
+        {task.supplier?.trust && <TrustBand trust={task.supplier.trust} compact />}
       </section>
 
-      <section className="profile-grid">
-        <div>
-          <div className="facts-card">
-            <div><span>Assigned to</span><strong>{task.assignedTo}</strong></div>
-            <div><span>Priority</span><strong>{task.priority}</strong></div>
-            <div><span>SLA</span><strong>{task.sla}</strong></div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-5">
+          <div className="grid grid-cols-3 gap-4 bg-surface-card border border-hairline rounded-xl p-4 text-xs">
+            <div><span className="text-body-muted block">Assigned to</span><strong>{task.assignedTo}</strong></div>
+            <div><span className="text-body-muted block">Priority</span><strong>{task.priority}</strong></div>
+            <div><span className="text-body-muted block">SLA</span><strong>{task.sla}</strong></div>
           </div>
-          <section className="claims-section">
-            <div className="section-heading"><div><p className="eyebrow">Claim under review</p><h2>What the supplier asserts</h2></div><span>Your decision must rest on the attached evidence, not the assertion</span></div>
-            {claim && <ClaimRow claim={claim} />}
-          </section>
+          {claim && <ClaimRow claim={claim} />}
         </div>
-        <aside>
+
+        <aside className="lg:col-span-4 bg-surface-card border border-hairline rounded-xl p-5 space-y-4">
           {chosen ? (
-            <section className="verifier-note" aria-live="polite">
-              <strong>Decision recorded</strong>
-              <span>{chosen.copy} This task now waits for the platform to confirm the append-only ledger entry before any attestation changes.</span>
-            </section>
+            <div role="status" className="space-y-2 text-xs">
+              <strong className="text-sm text-brand-teal block">Decision recorded</strong>
+              <p className="text-on-surface-variant">{chosen.copy} Waiting for append-only ledger confirmation.</p>
+            </div>
           ) : (
-            <section aria-label="Review decision">
-              <p className="eyebrow">Reviewer decision</p>
-              <div className="pillar-list">
-                {decisions.map((option) => (
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase text-body-muted">Reviewer decision</p>
+              <div className="flex flex-col gap-2">
+                {DECISIONS.map((option) => (
                   <button
                     key={option.key}
-                    className={option.key === 'attested' ? 'button' : 'button button--quiet'}
+                    type="button"
+                    className={option.key === 'attested' ? 'workspace-primary' : 'workspace-secondary'}
                     onClick={() => setDecision(option.key)}
                   >
                     {option.label}
                   </button>
                 ))}
               </div>
-              <div className="verifier-note"><strong>No optimistic attestations</strong><span>A decision is a proposal. The ledger confirmation is what changes trust state.</span></div>
-            </section>
+            </div>
           )}
         </aside>
-      </section>
+      </div>
     </main>
   )
 }

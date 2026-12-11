@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Dropdown } from './Dropdown'
 
-export function Header({ currentPath: propPath, onNavigate, onOpenAuth, role, roleOptions, onChangeRole }) {
+export function Header({ currentPath: propPath, onNavigate, onPrefetch, onOpenAuth, role, roleOptions, onChangeRole }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const currentPath = propPath || location.pathname
@@ -41,6 +41,8 @@ export function Header({ currentPath: propPath, onNavigate, onOpenAuth, role, ro
                 key={item.label}
                 to={item.path}
                 end={item.end}
+                onMouseEnter={() => onPrefetch?.(item.path)}
+                onFocus={() => onPrefetch?.(item.path)}
                 className={({ isActive }) => {
                   const active = isItemActive(item, isActive)
                   return `font-button text-button transition-all duration-150 py-1 ${

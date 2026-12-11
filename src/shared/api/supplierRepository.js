@@ -1,4 +1,3 @@
-import { SupplierRepository } from './contract'
 import { workspaceRepository } from './workspaceRepository.js'
 import { fetchJson } from './httpClient'
 import { env } from '../config/env'
@@ -7,8 +6,8 @@ import { toSupplier, toVerificationTask } from '../../entities/supplier/model/ad
 const SUPPLIERS_URL = `${env.API_BASE_URL}/data/suppliers.json`
 const TASKS_URL = `${env.API_BASE_URL}/data/verification-tasks.json`
 
-let suppliersCache = null
-let tasksCache = null
+let suppliersPromise = null
+let tasksPromise = null
 
 function delay(ms, signal) {
   if (!ms || ms <= 0) return Promise.resolve()
@@ -22,18 +21,24 @@ function delay(ms, signal) {
 
 async function loadSuppliers(signal) {
   if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
-  if (!suppliersCache) {
-    suppliersCache = await fetchJson(SUPPLIERS_URL, { signal })
+  if (!suppliersPromise) {
+    suppliersPromise = fetchJson(SUPPLIERS_URL).catch((err) => {
+      suppliersPromise = null
+      throw err
+    })
   }
-  return suppliersCache
+  return suppliersPromise
 }
 
 async function loadTasks(signal) {
   if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
-  if (!tasksCache) {
-    tasksCache = await fetchJson(TASKS_URL, { signal })
+  if (!tasksPromise) {
+    tasksPromise = fetchJson(TASKS_URL).catch((err) => {
+      tasksPromise = null
+      throw err
+    })
   }
-  return tasksCache
+  return tasksPromise
 }
 
 function findSupplierWire(supplierWires, supplierId) {
@@ -49,25 +54,22 @@ function filterAndSort(supplierWires, filters = {}) {
   const leadMax = Number(filters.leadMax) || 0
   const sortBy = filters.sortBy || 'relevance'
 
-  const rows = supplierWires.filter((supplier) => {
-    const claimsStr = (supplier.claims || []).map((c) => `${c.label} ${c.value}`).join(' ')
-    const haystack = `${supplier.legal_name} ${supplier.trade_name} ${supplier.category} ${supplier.location} ${supplier.description || ''} ${supplier.region || ''} ${claimsStr}`.toLowerCase()
-
-    const matchesQuery = !query || haystack.includes(query)
-    const matchesBand = !band || supplier.trust?.band === band
-    const matchesRegion = !region || region === 'All Regions' || supplier.region === region || supplier.location.toLowerCase().includes(region.toLowerCase())
-    const matchesIndustry = !industry || industry === 'All Industries' || supplier.category.toLowerCase().includes(industry.toLowerCase())
-    const matchesCerts = !certs || (supplier.claims || []).some((c) => c.key.includes(certs) || c.label.toLowerCase().includes(certs.replace('_', ' ')))
-    const matchesLead = !leadMax || (parseInt(supplier.lead_time, 10) || 999) <= leadMax
-
-    return matchesQuery && matchesBand && matchesRegion && matchesIndustry && matchesCerts && matchesLead
+  const rows = supplierWires.filter((s) => {
+    const claimsStr = (s.claims || []).map((c) => `${c.label} ${c.value}`).join(' ')
+    const haystack = `${s.legal_name} ${s.trade_name} ${s.category} ${s.location} ${s.description || ''} ${s.region || ''} ${claimsStr}`.toLowerCase()
+    return (
+      (!query || haystack.includes(query)) &&
+      (!band || s.trust?.band === band) &&
+      (!region || region === 'All Regions' || s.region === region || s.location.toLowerCase().includes(region.toLowerCase())) &&
+      (!industry || industry === 'All Industries' || s.category.toLowerCase().includes(industry.toLowerCase())) &&
+      (!certs || (s.claims || []).some((c) => c.key.includes(certs) || c.label.toLowerCase().includes(certs.replace('_', ' ')))) &&
+      (!leadMax || (parseInt(s.lead_time, 10) || 999) <= leadMax)
+    )
   })
 
-  if (sortBy === 'rating') {
-    rows.sort((a, b) => (b.rating || 0) - (a.rating || 0))
-  } else if (sortBy === 'leadTime') {
-    rows.sort((a, b) => (parseInt(a.lead_time, 10) || 999) - (parseInt(b.lead_time, 10) || 999))
-  } else if (sortBy === 'moq') {
+  if (sortBy === 'rating') rows.sort((a, b) => (b.rating || 0) - (a.rating || 0))
+  else if (sortBy === 'leadTime') rows.sort((a, b) => (parseInt(a.lead_time, 10) || 999) - (parseInt(b.lead_time, 10) || 999))
+  else if (sortBy === 'moq') {
     const toNum = (str) => parseInt((str || '').replace(/[^0-9]/g, ''), 10) || 999999
     rows.sort((a, b) => toNum(a.moq) - toNum(b.moq))
   }
@@ -75,23 +77,26 @@ function filterAndSort(supplierWires, filters = {}) {
   return rows.map(toSupplier)
 }
 
-class FixtureSupplierRepository extends SupplierRepository {
-  configureDemo(options) { workspaceRepository.configureDemo(options) }
-  getWorkspaceDraft(options) { return workspaceRepository.getWorkspaceDraft(options) }
-  saveWorkspaceDraft(draft, options) { return workspaceRepository.saveWorkspaceDraft(draft, options) }
-  resetWorkspaceDraft(options) { return workspaceRepository.resetWorkspaceDraft(options) }
-  uploadEvidence(file, options) { return workspaceRepository.uploadEvidence(file, options) }
-  submitWorkspace(payload, options) { return workspaceRepository.submitWorkspace(payload, options) }
+export const supplierRepository = {
+  configureDemo: (options) => workspaceRepository.configureDemo(options),
+  getWorkspaceDraft: (options) => workspaceRepository.getWorkspaceDraft(options),
+  saveWorkspaceDraft: (draft, options) => workspaceRepository.saveWorkspaceDraft(draft, options),
+  resetWorkspaceDraft: (options) => workspaceRepository.resetWorkspaceDraft(options),
+  uploadEvidence: (file, options) => workspaceRepository.uploadEvidence(file, options),
+  submitWorkspace: (payload, options) => workspaceRepository.submitWorkspace(payload, options),
 
   clearCache() {
-    suppliersCache = null
-    tasksCache = null
-  }
+    suppliersPromise = null
+    tasksPromise = null
+  },
+
+  prefetch() {
+    loadSuppliers().catch(() => {})
+  },
 
   async search(filters = {}, { signal } = {}) {
-    const supplierWires = await loadSuppliers(signal)
-    return filterAndSort(supplierWires, filters)
-  }
+    return filterAndSort(await loadSuppliers(signal), filters)
+  },
 
   async searchPage(filters = {}, { signal } = {}) {
     const all = await this.search(filters, { signal })
@@ -101,26 +106,21 @@ class FixtureSupplierRepository extends SupplierRepository {
     const page = Math.min(Math.max(1, Number(filters.page) || 1), totalPages)
     const start = (page - 1) * pageSize
     return { items: all.slice(start, start + pageSize), total, page, pageSize, totalPages }
-  }
+  },
 
   async getById(supplierId, { signal } = {}) {
-    const supplierWires = await loadSuppliers(signal)
-    const wire = findSupplierWire(supplierWires, supplierId)
+    const wire = findSupplierWire(await loadSuppliers(signal), supplierId)
     return wire ? toSupplier(wire) : null
-  }
+  },
 
   async getVerificationQueue({ signal } = {}) {
     const [taskWires, supplierWires] = await Promise.all([loadTasks(signal), loadSuppliers(signal)])
-    return taskWires.map((taskWire) =>
-      toVerificationTask(taskWire, findSupplierWire(supplierWires, taskWire.supplier_id)),
-    )
-  }
+    return taskWires.map((t) => toVerificationTask(t, findSupplierWire(supplierWires, t.supplier_id)))
+  },
 
   async getVerificationTask(taskId, { signal } = {}) {
     const [taskWires, supplierWires] = await Promise.all([loadTasks(signal), loadSuppliers(signal)])
-    const taskWire = taskWires.find((task) => task.id === taskId)
+    const taskWire = taskWires.find((t) => t.id === taskId)
     return taskWire ? toVerificationTask(taskWire, findSupplierWire(supplierWires, taskWire.supplier_id)) : null
-  }
+  },
 }
-
-export const supplierRepository = new FixtureSupplierRepository()
