@@ -1,6 +1,8 @@
-import { createContext, useState } from 'react'
+import { createContext, useCallback, useMemo, useState } from 'react'
 
 export const UserRoleContext = createContext(null)
+
+const ROLE_KEY = 'currentUserRole'
 
 export const roleLabels = {
   buyer: 'Buyer',
@@ -10,16 +12,37 @@ export const roleLabels = {
 
 const roles = Object.keys(roleLabels)
 
-export function UserRoleProvider({ children }) {
-  const [role, setRole] = useState('buyer')
-
-  function cycleRole() {
-    setRole((current) => roles[(roles.indexOf(current) + 1) % roles.length])
+function readStoredRole() {
+  try {
+    const saved = localStorage.getItem(ROLE_KEY)
+    return saved && roles.includes(saved) ? saved : 'buyer'
+  } catch {
+    return 'buyer'
   }
+}
 
-  return (
-    <UserRoleContext.Provider value={{ role, setRole, cycleRole }}>
-      {children}
-    </UserRoleContext.Provider>
-  )
+export function UserRoleProvider({ children }) {
+  const [role, setRoleState] = useState(readStoredRole)
+
+  const setRole = useCallback((nextRole) => {
+    if (!roles.includes(nextRole)) return
+    setRoleState(nextRole)
+    try {
+      localStorage.setItem(ROLE_KEY, nextRole)
+    } catch {}
+  }, [])
+
+  const cycleRole = useCallback(() => {
+    setRoleState((current) => {
+      const next = roles[(roles.indexOf(current) + 1) % roles.length]
+      try {
+        localStorage.setItem(ROLE_KEY, next)
+      } catch {}
+      return next
+    })
+  }, [])
+
+  const value = useMemo(() => ({ role, setRole, cycleRole }), [role, setRole, cycleRole])
+
+  return <UserRoleContext.Provider value={value}>{children}</UserRoleContext.Provider>
 }

@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 const bandMeta = {
   unverified: {
     icon: 'error_outline',
@@ -25,7 +27,7 @@ const bandMeta = {
   },
 }
 
-export function TrustBand({ trust, compact = false, showMethod = true }) {
+export const TrustBand = memo(function TrustBand({ trust, compact = false, showMethod = true }) {
   if (!trust) return null
   const meta = bandMeta[trust.band] || {
     icon: 'help_outline',
@@ -61,4 +63,4 @@ export function TrustBand({ trust, compact = false, showMethod = true }) {
       )}
     </div>
   )
-}
+})

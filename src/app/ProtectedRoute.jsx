@@ -3,18 +3,23 @@ import { UserRoleContext, roleLabels } from '../entities/user/model/UserRoleCont
 
 export function ProtectedRoute({ requiredRole, children }) {
   const session = useContext(UserRoleContext)
+  const activeRole = session?.role || 'buyer'
 
-  if (session.role === requiredRole) return children
+  if (activeRole === requiredRole) return children
 
   return (
-    <main className="page">
-      <div className="empty-state">
-        <span aria-hidden="true">⊘</span>
-        <h2>{roleLabels[requiredRole]} access required</h2>
-        <p>You are currently acting as {roleLabels[session.role]}. Switch your active role to open this console.</p>
-        <button className="button" onClick={() => session.setRole(requiredRole)}>
-          Continue as {roleLabels[requiredRole]}
-        </button>
+    <main className="flex-grow max-w-container-max mx-auto px-lg py-16 flex items-center justify-center">
+      <div className="bg-surface-card border border-hairline rounded-2xl p-8 text-center max-w-md space-y-3 shadow-sm">
+        <span aria-hidden="true" className="text-3xl">⊘</span>
+        <h2 className="font-title-lg text-lg font-bold text-primary">{roleLabels[requiredRole]} access required</h2>
+        <p className="text-sm text-body-muted">
+          You are currently acting as {roleLabels[activeRole]}. Switch your active role to open this console.
+        </p>
+        {session?.setRole && (
+          <button className="workspace-primary" onClick={() => session.setRole(requiredRole)}>
+            Continue as {roleLabels[requiredRole]}
+          </button>
+        )}
       </div>
     </main>
   )

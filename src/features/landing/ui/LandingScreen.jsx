@@ -1,3 +1,6 @@
+import { useContext } from 'react'
+import { UserRoleContext } from '../../../entities/user/model/UserRoleContext'
+
 // Illustrative hero artifact — a bento summary of the trust model. The method and
 // pillar counts are structural facts about the product; the band, claim row and
 // expiry are illustrative sample values.
@@ -8,9 +11,9 @@ const HERO_ALT =
   'expiring in twelve days, showing that trust decays over time.'
 
 export function LandingScreen({ onNavigate, onOpenAuth, onShowToast }) {
+  const userSession = useContext(UserRoleContext)
   const handleVerificationClick = () => {
-    const currentUserRole = localStorage.getItem('currentUserRole')
-    if (!currentUserRole) {
+    if (!userSession?.role) {
       onShowToast?.('Please log in first to access the Verification Engine.', 'error')
       onOpenAuth?.('login')
       return

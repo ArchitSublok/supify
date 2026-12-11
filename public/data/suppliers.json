@@ -4,17 +4,23 @@
     "legal_name": "Aravind Precision Fasteners Private Limited",
     "trade_name": "Aravind Fasteners",
     "location": "Ludhiana, Punjab, IN",
+    "region": "India",
     "category": "Industrial fasteners",
+    "description": "High-tensile cold-forged fasteners with verified GST registry standing and ISO 9001 quality documentation.",
     "capacity": "80,000 units / month",
     "moq": "2,000 units",
     "lead_time": "14 days",
+    "rating": 4.8,
+    "reviews_count": 34,
+    "theme_color": "brand-teal",
     "listing_state": "listed",
     "trust": {
       "band": "verified",
       "method": "third_party_api",
       "verified_at": "2026-08-15T09:00:00Z",
-      "valid_until": "2026-11-15T09:00:00Z",
+      "valid_until": "2027-08-15T09:00:00Z",
       "last_checked": "4 days ago",
+      "overall_score": 82,
       "pillars": [
         ["Identity", 92], ["Legal", 86], ["Quality", 68], ["Capability", 58]
       ],
@@ -28,7 +34,7 @@
         "state": "verified",
         "method": "third_party_api",
         "verified_at": "2026-08-15T09:00:00Z",
-        "valid_until": "2026-11-15T09:00:00Z",
+        "valid_until": "2027-08-15T09:00:00Z",
         "evidence_count": 2,
         "evidence": [
           { "kind": "registry_response", "label": "GSTN registry lookup response", "issued_on": "2026-08-15" },
@@ -70,10 +76,15 @@
     "legal_name": "Monarch Industrial Components LLP",
     "trade_name": "Monarch Industrial",
     "location": "Rajkot, Gujarat, IN",
+    "region": "India",
     "category": "Precision machined parts",
+    "description": "CNC turned and milled automotive components with registry-verified tax identity.",
     "capacity": "35,000 components / month",
     "moq": "500 units",
     "lead_time": "21 days",
+    "rating": 4.4,
+    "reviews_count": 19,
+    "theme_color": "brand-ochre",
     "listing_state": "listed",
     "trust": {
       "band": "basic",
@@ -81,6 +92,7 @@
       "verified_at": "2026-07-02T09:00:00Z",
       "valid_until": "2026-10-02T09:00:00Z",
       "last_checked": "7 weeks ago",
+      "overall_score": 54,
       "pillars": [
         ["Identity", 74], ["Legal", 57], ["Quality", 18], ["Capability", 26]
       ],
@@ -121,10 +133,15 @@
     "legal_name": "Narmada Advanced Custom Fabrication and Integrated Industrial Solutions Private Limited",
     "trade_name": "Narmada Fabrication",
     "location": "Indore, Madhya Pradesh, IN",
+    "region": "India",
     "category": "Sheet-metal fabrication",
+    "description": "Custom laser-cut enclosures and welded frames. Currently self-declared awaiting identity verification.",
     "capacity": "On request",
     "moq": "100 units",
     "lead_time": "28 days",
+    "rating": 4.1,
+    "reviews_count": 6,
+    "theme_color": "brand-coral",
     "listing_state": "listed",
     "trust": {
       "band": "unverified",
@@ -132,6 +149,7 @@
       "verified_at": "2026-08-18T09:00:00Z",
       "valid_until": null,
       "last_checked": "Supplier assertion, 1 day ago",
+      "overall_score": 18,
       "pillars": [
         ["Identity", 12], ["Legal", 0], ["Quality", 15], ["Capability", 22]
       ],
@@ -169,10 +187,15 @@
     "legal_name": "Kalyani Textile Mills Unit II Omkar Works Wardha Road Nagpur Maharashtra",
     "trade_name": "Kalyani Textiles",
     "location": "Nagpur, Maharashtra, IN",
+    "region": "India",
     "category": "Technical textiles",
+    "description": "Woven technical fabrics with 11-artifact audit trail; prior GST attestation lapsed and pending renewal.",
     "capacity": "120,000 metres / month",
     "moq": "5,000 metres",
     "lead_time": "18 days",
+    "rating": 4.5,
+    "reviews_count": 28,
+    "theme_color": "brand-lavender",
     "listing_state": "listed",
     "trust": {
       "band": "basic",
@@ -180,6 +203,7 @@
       "verified_at": "2026-05-10T09:00:00Z",
       "valid_until": "2026-08-10T09:00:00Z",
       "last_checked": "3 months ago",
+      "overall_score": 48,
       "pillars": [
         ["Identity", 66], ["Legal", 58], ["Quality", 34], ["Capability", 20]
       ],
@@ -190,7 +214,7 @@
         "key": "gst_registration",
         "label": "GST registration",
         "value": "27AAECK9371L1ZQ",
-        "state": "verified",
+        "state": "expired",
         "method": "third_party_api",
         "verified_at": "2026-05-10T09:00:00Z",
         "valid_until": "2026-08-02T09:00:00Z",
@@ -241,10 +265,15 @@
     "legal_name": "Deccan Polymer Industries Hyderabad Private Limited",
     "trade_name": "Deccan Polymers",
     "location": "Hyderabad, Telangana, IN",
+    "region": "India",
     "category": "Injection moulded components",
+    "description": "Thermoplastic injection moulding facility with a revoked quality attestation requiring re-audit.",
     "capacity": "60,000 units / month",
     "moq": "1,000 units",
     "lead_time": "16 days",
+    "rating": 3.9,
+    "reviews_count": 11,
+    "theme_color": "brand-pink",
     "listing_state": "listed",
     "trust": {
       "band": "unverified",
@@ -252,10 +281,11 @@
       "verified_at": null,
       "valid_until": null,
       "last_checked": "Never independently checked",
+      "overall_score": 12,
       "pillars": [
         ["Identity", 8], ["Legal", 0], ["Quality", 0], ["Capability", 12]
       ],
-      "gates_applied": ["Identity has not been independently established"]
+      "gates_applied": ["Identity has not been independently established", "Revoked quality claim on record"]
     },
     "claims": [
       {
@@ -285,6 +315,312 @@
           { "kind": "document", "label": "Process capability charts", "issued_on": "2026-03-22" },
           { "kind": "audit_report", "label": "Reviewer findings note", "issued_on": "2026-07-01" },
           { "kind": "registry_response", "label": "Certification body status check", "issued_on": "2026-07-02" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rheinwerk-precision",
+    "legal_name": "Rheinwerk Precision Engineering GmbH",
+    "trade_name": "Rheinwerk Precision",
+    "location": "Stuttgart, Germany",
+    "region": "Europe",
+    "category": "Machining",
+    "description": "5-axis CNC aerospace and robotics machining audited on-site with full ISO 9001 & AS9100 traceability.",
+    "capacity": "45,000 parts / month",
+    "moq": "250 units",
+    "lead_time": "10 days",
+    "rating": 4.9,
+    "reviews_count": 51,
+    "theme_color": "brand-teal",
+    "listing_state": "listed",
+    "trust": {
+      "band": "audited",
+      "method": "site_audit",
+      "verified_at": "2026-10-01T09:00:00Z",
+      "valid_until": "2027-10-01T09:00:00Z",
+      "last_checked": "2 weeks ago",
+      "overall_score": 94,
+      "pillars": [
+        ["Identity", 98], ["Legal", 95], ["Quality", 94], ["Capability", 90]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "iso_9001",
+        "label": "ISO 9001:2015",
+        "value": "DE-ISO-9001-88421",
+        "state": "verified",
+        "method": "site_audit",
+        "verified_at": "2026-10-01T09:00:00Z",
+        "valid_until": "2027-10-01T09:00:00Z",
+        "evidence_count": 2,
+        "evidence": [
+          { "kind": "audit_report", "label": "TUV on-site audit report", "issued_on": "2026-09-29" },
+          { "kind": "document", "label": "ISO 9001:2015 certificate", "issued_on": "2026-01-15" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pacific-circuitry",
+    "legal_name": "Pacific Micro Circuitry Pte. Ltd.",
+    "trade_name": "Pacific Circuitry",
+    "location": "Singapore",
+    "region": "Asia Pacific",
+    "category": "Electronics",
+    "description": "High-density multi-layer PCB assembly and automated optical inspection for industrial IoT.",
+    "capacity": "200,000 boards / month",
+    "moq": "500 units",
+    "lead_time": "9 days",
+    "rating": 4.9,
+    "reviews_count": 47,
+    "theme_color": "brand-teal",
+    "listing_state": "listed",
+    "trust": {
+      "band": "audited",
+      "method": "site_audit",
+      "verified_at": "2026-10-12T09:00:00Z",
+      "valid_until": "2027-10-12T09:00:00Z",
+      "last_checked": "6 days ago",
+      "overall_score": 91,
+      "pillars": [
+        ["Identity", 95], ["Legal", 92], ["Quality", 90], ["Capability", 88]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "iso_9001",
+        "label": "ISO 9001:2015",
+        "value": "SG-QMS-44109",
+        "state": "verified",
+        "method": "third_party_api",
+        "verified_at": "2026-10-12T09:00:00Z",
+        "valid_until": "2027-10-12T09:00:00Z",
+        "evidence_count": 2,
+        "evidence": [
+          { "kind": "registry_response", "label": "ACRA entity standing check", "issued_on": "2026-10-12" },
+          { "kind": "document", "label": "IPC-A-610 & ISO certificate", "issued_on": "2026-04-02" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "great-lakes-packaging",
+    "legal_name": "Great Lakes Sustainable Packaging Inc.",
+    "trade_name": "Great Lakes Packaging",
+    "location": "Chicago, United States",
+    "region": "North America",
+    "category": "Packaging",
+    "description": "FSC-certified corrugated and cold-chain thermal packaging engineered for global freight.",
+    "capacity": "500,000 cartons / month",
+    "moq": "1,000 units",
+    "lead_time": "7 days",
+    "rating": 4.7,
+    "reviews_count": 38,
+    "theme_color": "brand-peach",
+    "listing_state": "listed",
+    "trust": {
+      "band": "verified",
+      "method": "third_party_api",
+      "verified_at": "2026-09-20T09:00:00Z",
+      "valid_until": "2027-09-20T09:00:00Z",
+      "last_checked": "11 days ago",
+      "overall_score": 85,
+      "pillars": [
+        ["Identity", 90], ["Legal", 88], ["Quality", 82], ["Capability", 80]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "iso_9001",
+        "label": "ISO 9001:2015",
+        "value": "US-FSC-9001-22",
+        "state": "verified",
+        "method": "document_review",
+        "verified_at": "2026-09-20T09:00:00Z",
+        "valid_until": "2027-09-20T09:00:00Z",
+        "evidence_count": 2,
+        "evidence": [
+          { "kind": "document", "label": "FSC Chain-of-Custody cert", "issued_on": "2026-02-11" },
+          { "kind": "document", "label": "ISO 9001 certificate", "issued_on": "2026-01-19" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "nordic-weave",
+    "legal_name": "Nordic Technical Weave AB",
+    "trade_name": "Nordic Weave",
+    "location": "Gothenburg, Sweden",
+    "region": "Europe",
+    "category": "Textiles",
+    "description": "Flame-retardant aramid and industrial filtration textiles with verified REACH compliance.",
+    "capacity": "90,000 metres / month",
+    "moq": "1,500 metres",
+    "lead_time": "12 days",
+    "rating": 4.6,
+    "reviews_count": 22,
+    "theme_color": "brand-lavender",
+    "listing_state": "listed",
+    "trust": {
+      "band": "verified",
+      "method": "document_review",
+      "verified_at": "2026-09-14T09:00:00Z",
+      "valid_until": "2027-09-14T09:00:00Z",
+      "last_checked": "2 weeks ago",
+      "overall_score": 79,
+      "pillars": [
+        ["Identity", 86], ["Legal", 82], ["Quality", 76], ["Capability", 72]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "oeko_tex",
+        "label": "OEKO-TEX Standard 100",
+        "value": "SE-OEKO-7731",
+        "state": "verified",
+        "method": "document_review",
+        "verified_at": "2026-09-14T09:00:00Z",
+        "valid_until": "2027-09-14T09:00:00Z",
+        "evidence_count": 1,
+        "evidence": [
+          { "kind": "document", "label": "OEKO-TEX lab report", "issued_on": "2026-08-25" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "kyoto-micro-optics",
+    "legal_name": "Kyoto Micro Optics Kabushiki Kaisha",
+    "trade_name": "Kyoto Micro Optics",
+    "location": "Kyoto, Japan",
+    "region": "Asia Pacific",
+    "category": "Electronics",
+    "description": "Precision sensor housings and optical-grade assemblies for medical and factory automation.",
+    "capacity": "75,000 units / month",
+    "moq": "300 units",
+    "lead_time": "11 days",
+    "rating": 4.9,
+    "reviews_count": 41,
+    "theme_color": "brand-teal",
+    "listing_state": "listed",
+    "trust": {
+      "band": "verified",
+      "method": "third_party_api",
+      "verified_at": "2026-10-05T09:00:00Z",
+      "valid_until": "2027-10-05T09:00:00Z",
+      "last_checked": "9 days ago",
+      "overall_score": 88,
+      "pillars": [
+        ["Identity", 92], ["Legal", 90], ["Quality", 87], ["Capability", 84]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "iso_9001",
+        "label": "ISO 9001:2015",
+        "value": "JP-JQA-9001-118",
+        "state": "verified",
+        "method": "third_party_api",
+        "verified_at": "2026-10-05T09:00:00Z",
+        "valid_until": "2027-10-05T09:00:00Z",
+        "evidence_count": 2,
+        "evidence": [
+          { "kind": "registry_response", "label": "Corporate Number lookup", "issued_on": "2026-10-05" },
+          { "kind": "document", "label": "JQA ISO 9001 certificate", "issued_on": "2025-11-12" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ontario-metalworks",
+    "legal_name": "Ontario Heavy Sheet Metalworks Ltd.",
+    "trade_name": "Ontario Metalworks",
+    "location": "Hamilton, Canada",
+    "region": "North America",
+    "category": "Sheet-metal fabrication",
+    "description": "Robotic TIG/MIG welded industrial cabinets and powder-coated structural assemblies.",
+    "capacity": "18,000 units / month",
+    "moq": "200 units",
+    "lead_time": "13 days",
+    "rating": 4.5,
+    "reviews_count": 17,
+    "theme_color": "brand-ochre",
+    "listing_state": "listed",
+    "trust": {
+      "band": "basic",
+      "method": "document_review",
+      "verified_at": "2026-08-22T09:00:00Z",
+      "valid_until": "2027-02-22T09:00:00Z",
+      "last_checked": "3 weeks ago",
+      "overall_score": 61,
+      "pillars": [
+        ["Identity", 76], ["Legal", 68], ["Quality", 50], ["Capability", 52]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "cwb_welding",
+        "label": "CWB CSA W47.1",
+        "value": "CA-CWB-9921",
+        "state": "verified",
+        "method": "document_review",
+        "verified_at": "2026-08-22T09:00:00Z",
+        "valid_until": "2027-02-22T09:00:00Z",
+        "evidence_count": 1,
+        "evidence": [
+          { "kind": "document", "label": "CWB certification letter", "issued_on": "2026-08-18" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bavaria-pack",
+    "legal_name": "Bavaria Barrier Packaging GmbH",
+    "trade_name": "Bavaria Pack",
+    "location": "Munich, Germany",
+    "region": "Europe",
+    "category": "Packaging",
+    "description": "Pharmaceutical-grade blister foils and moisture-barrier pouches with cleanroom documentation.",
+    "capacity": "320,000 packs / month",
+    "moq": "2,500 units",
+    "lead_time": "8 days",
+    "rating": 4.8,
+    "reviews_count": 29,
+    "theme_color": "brand-pink",
+    "listing_state": "listed",
+    "trust": {
+      "band": "verified",
+      "method": "third_party_api",
+      "verified_at": "2026-10-02T09:00:00Z",
+      "valid_until": "2027-10-02T09:00:00Z",
+      "last_checked": "1 week ago",
+      "overall_score": 86,
+      "pillars": [
+        ["Identity", 91], ["Legal", 89], ["Quality", 84], ["Capability", 80]
+      ],
+      "gates_applied": []
+    },
+    "claims": [
+      {
+        "key": "iso_9001",
+        "label": "ISO 9001:2015",
+        "value": "DE-PACK-9001-33",
+        "state": "verified",
+        "method": "third_party_api",
+        "verified_at": "2026-10-02T09:00:00Z",
+        "valid_until": "2027-10-02T09:00:00Z",
+        "evidence_count": 2,
+        "evidence": [
+          { "kind": "registry_response", "label": "Handelsregister extract", "issued_on": "2026-10-02" },
+          { "kind": "document", "label": "ISO 9001 & ISO 15378 cert", "issued_on": "2026-03-04" }
         ]
       }
     ]

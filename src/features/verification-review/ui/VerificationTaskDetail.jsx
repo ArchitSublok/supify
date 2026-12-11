@@ -61,7 +61,7 @@ export function VerificationTaskDetail() {
           <span aria-hidden="true">⊘</span>
           <h2>No such review task</h2>
           <p>The task may have been completed or reassigned.</p>
-          <Link className="button" to="/verify/queue">Back to queue</Link>
+          <Link className="workspace-primary mt-4" to="/verification?tab=queue">Back to queue</Link>
         </div>
       </main>
     )
@@ -72,7 +72,7 @@ export function VerificationTaskDetail() {
 
   return (
     <main className="page verifier-page">
-      <Link className="back-link" to="/verify/queue">← Back to queue</Link>
+      <Link className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline mb-4" to="/verification?tab=queue">← Back to queue</Link>
       <section className="profile-header">
         <div className="supplier-mark supplier-mark--large">{task.supplier.tradeName.slice(0, 1)}</div>
         <div className="profile-header__copy">

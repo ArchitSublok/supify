@@ -152,8 +152,7 @@ export default function App() {
                <form
           onSubmit={(e) => {
             e.preventDefault()
-            localStorage.setItem('currentUserRole', selectedRole)
-            if (userSession?.setRole) userSession.setRole(selectedRole)
+            userSession?.setRole?.(selectedRole)
             setAuthModalMode(null)
             showToast(`Welcome back to Supify! Logged in as ${selectedRole}.`)
           }}

@@ -16,7 +16,7 @@ export function VerificationDashboard({ onOpenSupplier, onShowToast }) {
   const [selectedTask, setSelectedTask] = useState(null)
   const [approvedState, setApprovedState] = useState(false)
   const userSession = useContext(UserRoleContext)
-  const currentUserRole = userSession?.role || localStorage.getItem('currentUserRole')
+  const currentUserRole = userSession?.role || 'buyer'
   // The supplier being verified (loaded dynamically)
   const [verifySupplier, setVerifySupplier] = useState(null)
   const [supplierLoading, setSupplierLoading] = useState(true)

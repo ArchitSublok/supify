@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 function formatDate(value) {
   if (!value) return ''
   try {
@@ -7,7 +9,7 @@ function formatDate(value) {
   }
 }
 
-export function ClaimRow({ claim, isOpen = false, onToggle = null, onOpenEvidence = null }) {
+export const ClaimRow = memo(function ClaimRow({ claim, isOpen = false, onToggle = null, onOpenEvidence = null }) {
   const date = claim.verifiedAt
     ? `Established ${formatDate(claim.verifiedAt)}`
     : 'Not yet independently established'
@@ -120,4 +122,4 @@ export function ClaimRow({ claim, isOpen = false, onToggle = null, onOpenEvidenc
       )}
     </article>
   )
-}
+})

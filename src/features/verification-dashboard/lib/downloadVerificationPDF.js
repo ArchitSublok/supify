@@ -20,7 +20,7 @@ export function downloadVerificationPDF(supplier, overallScore = 85) {
   const category = supplier.category || 'N/A'
   const capacity = supplier.capacity || 'N/A'
   const moq = supplier.moq || 'N/A'
-  const leadTime = supplier.lead_time || 'N/A'
+  const leadTime = supplier.leadTime || supplier.lead_time || 'N/A'
   const runId = '#SV-' + (supplier.id ? supplier.id.slice(0, 4).toUpperCase() : '0000')
   const dateStr = new Date().toLocaleDateString('en-US', {
     year: 'numeric',
