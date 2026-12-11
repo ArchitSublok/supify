@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { Dropdown } from './Dropdown'
 
-export function Header({ currentPath: propPath, onNavigate, onOpenAuth }) {
+export function Header({ currentPath: propPath, onNavigate, onOpenAuth, role, roleOptions, onChangeRole }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const currentPath = propPath || location.pathname
@@ -56,7 +57,10 @@ export function Header({ currentPath: propPath, onNavigate, onOpenAuth }) {
         </div>
 
         {/* Right CTA Cluster */}
-        <div className="hidden md:flex items-center gap-md">
+        <div className="hidden md:flex items-center gap-sm">
+          {role && roleOptions && onChangeRole && (
+            <Dropdown label="Role" value={role} options={roleOptions} onSelect={onChangeRole} />
+          )}
           <button
             onClick={() => onOpenAuth?.('login')}
             className="font-button text-button text-primary bg-surface-card border border-hairline px-5 py-2.5 rounded-lg hover:bg-surface-strong transition-colors"

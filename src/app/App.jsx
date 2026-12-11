@@ -4,7 +4,7 @@ import { Header } from '../shared/ui/Header'
 import { Modal } from '../shared/ui/Modal'
 import { Toast } from '../shared/ui/Toast'
 import { FormField } from '../shared/ui/FormField'
-import { UserRoleContext } from '../entities/user/model/UserRoleContext'
+import { UserRoleContext, roleLabels } from '../entities/user/model/UserRoleContext'
 import { LandingScreen } from '../features/landing/ui/LandingScreen'
 import { SearchScreen } from '../features/discovery/ui/SearchScreen'
 import { ComparisonScreen } from '../features/comparison/ui/ComparisonScreen'
@@ -44,6 +44,13 @@ export default function App() {
         currentPath={location.pathname}
         onNavigate={handleNavigate}
         onOpenAuth={(mode) => setAuthModalMode(mode)}
+        role={userSession?.role || 'buyer'}
+        roleOptions={Object.entries(roleLabels).map(([value, label]) => ({ value, label }))}
+        onChangeRole={(nextRole) => {
+          userSession?.setRole?.(nextRole)
+          setSelectedRole(nextRole)
+          showToast(`Switched active role to ${roleLabels[nextRole] || nextRole}.`, 'info')
+        }}
       />
 
       <Routes>
