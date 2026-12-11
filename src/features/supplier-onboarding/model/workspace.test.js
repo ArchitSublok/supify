@@ -99,13 +99,16 @@ describe('local demo repository', () => {
   })
 })
 
-it('Zustand task actions validate input and update the shared checklist', () => {
+it('Zustand task actions validate input and support full Create, Read, Update, Delete', () => {
   const initial = useTaskStore.getState().tasks
   expect(useTaskStore.getState().addTask('   ')).toBe(false)
   expect(useTaskStore.getState().addTask('x'.repeat(121))).toBe(false)
   expect(useTaskStore.getState().addTask('  Check certificate  ')).toBe(true)
   const task = useTaskStore.getState().tasks.at(-1)
   expect(task.title).toBe('Check certificate')
+  expect(useTaskStore.getState().editTask(task.id, '   ')).toBe(false)
+  expect(useTaskStore.getState().editTask(task.id, '  Updated certificate check  ')).toBe(true)
+  expect(useTaskStore.getState().tasks.at(-1).title).toBe('Updated certificate check')
   useTaskStore.getState().toggleTask(task.id)
   expect(useTaskStore.getState().tasks.at(-1).done).toBe(true)
   useTaskStore.getState().removeTask(task.id)
