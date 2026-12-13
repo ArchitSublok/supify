@@ -3,7 +3,8 @@ const RECEIPTS_KEY = 'supify_supplier_submission_receipts'
 const fields = ['legalName', 'tradeName', 'location', 'category', 'website', 'capacity', 'moq', 'leadTime', 'gstNumber', 'qualityProcess']
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isReceipt = (value) => isObject(value) && typeof value.id === 'string' &&
-  typeof value.submittedAt === 'string' && Number.isFinite(Date.parse(value.submittedAt)) && value.status === 'demo-received'
+  typeof value.submittedAt === 'string' && Number.isFinite(Date.parse(value.submittedAt)) &&
+  ['demo-received', 'submitted'].includes(value.status)
 
 export function parseWorkspaceDraft(raw) {
   const parsed = JSON.parse(raw)

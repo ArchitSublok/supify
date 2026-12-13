@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ClaimRow } from '../../../entities/claim/ui/ClaimRow'
 import { TrustBand } from '../../../entities/trust/ui/TrustBand'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
+import { isSupabaseConfigured } from '../../../shared/api/supabaseClient'
 import { PageSkeleton } from '../../../shared/ui/Skeleton'
 
 const DECISIONS = [
@@ -17,6 +18,8 @@ export function VerificationTaskDetail() {
   const [status, setStatus] = useState('loading')
   const [retryToken, setRetryToken] = useState(0)
   const [decision, setDecision] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [decisionError, setDecisionError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -56,6 +59,32 @@ export function VerificationTaskDetail() {
   const claim = task.supplier?.claims.find((entry) => entry.key === task.claimKey)
   const chosen = DECISIONS.find((option) => option.key === decision)
 
+  const handleRecordDecision = async (option) => {
+    setDecisionError('')
+    if (!isSupabaseConfigured) {
+      setDecision(option.key)
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await supplierRepository.recordVerificationDecision({
+        supplierId: task.supplierId,
+        taskId: task.id,
+        decision: option.key,
+        method: 'document_review',
+        rationale: option.copy,
+      })
+      if (res?.supplier) {
+        setTask((prev) => (prev ? { ...prev, supplier: res.supplier } : prev))
+      }
+      setDecision(option.key)
+    } catch (err) {
+      setDecisionError(err?.message || 'Could not save decision.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <main className="flex-grow w-full max-w-container-max mx-auto px-lg py-8 md:py-12 space-y-6">
       <Link className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline" to="/verification?tab=queue">
@@ -90,15 +119,21 @@ export function VerificationTaskDetail() {
           ) : (
             <div className="space-y-3">
               <p className="text-xs font-bold uppercase text-body-muted">Reviewer decision</p>
+              {decisionError && (
+                <p role="alert" className="text-xs text-brand-coral bg-brand-coral/10 border border-brand-coral/30 rounded-lg p-2.5">
+                  {decisionError}
+                </p>
+              )}
               <div className="flex flex-col gap-2">
                 {DECISIONS.map((option) => (
                   <button
                     key={option.key}
                     type="button"
+                    disabled={submitting}
                     className={option.key === 'attested' ? 'workspace-primary' : 'workspace-secondary'}
-                    onClick={() => setDecision(option.key)}
+                    onClick={() => handleRecordDecision(option)}
                   >
-                    {option.label}
+                    {submitting ? 'Saving…' : option.label}
                   </button>
                 ))}
               </div>

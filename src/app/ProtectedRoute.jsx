@@ -13,9 +13,11 @@ export function ProtectedRoute({ requiredRole, children }) {
         <span aria-hidden="true" className="text-3xl">⊘</span>
         <h2 className="font-title-lg text-lg font-bold text-primary">{roleLabels[requiredRole]} access required</h2>
         <p className="text-sm text-body-muted">
-          You are currently acting as {roleLabels[activeRole]}. Switch your active role to open this console.
+          {session?.isSupabaseAuth
+            ? `You are currently signed in as ${roleLabels[activeRole]}. Log in with a ${roleLabels[requiredRole]} account to open this console.`
+            : `You are currently acting as ${roleLabels[activeRole]}. Switch your active role to open this console.`}
         </p>
-        {session?.setRole && (
+        {!session?.isSupabaseAuth && session?.setRole && (
           <button className="workspace-primary" onClick={() => session.setRole(requiredRole)}>
             Continue as {roleLabels[requiredRole]}
           </button>

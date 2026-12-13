@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Dropdown } from './Dropdown'
 
-export function Header({ currentPath: propPath, onNavigate, onPrefetch, onOpenAuth, role, roleOptions, onChangeRole }) {
+export function Header({
+  currentPath: propPath,
+  onNavigate,
+  onPrefetch,
+  onOpenAuth,
+  onSignOut,
+  user,
+  profile,
+  isSupabaseAuth,
+  role,
+  roleOptions,
+  onChangeRole,
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const location = useLocation()
   const currentPath = propPath || location.pathname
@@ -60,22 +72,49 @@ export function Header({ currentPath: propPath, onNavigate, onPrefetch, onOpenAu
 
         {/* Right CTA Cluster */}
         <div className="hidden md:flex items-center gap-sm">
-          {role && roleOptions && onChangeRole && (
+          {!isSupabaseAuth && role && roleOptions && onChangeRole && (
             <Dropdown label="Role" value={role} options={roleOptions} onSelect={onChangeRole} />
           )}
-          <button
-            onClick={() => onOpenAuth?.('login')}
-            className="font-button text-button text-primary bg-surface-card border border-hairline px-5 py-2.5 rounded-lg hover:bg-surface-strong transition-colors"
-          >
-            Log In
-          </button>
-          <button
-            onClick={() => handleNav('/search')}
-            className="font-button text-button text-on-primary bg-primary px-5 py-2.5 rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1 shadow-sm"
-          >
-            <span>Get Started</span>
-            <span className="material-symbols-outlined text-sm">arrow_forward</span>
-          </button>
+          {user ? (
+            <>
+              <span className="text-xs font-medium text-primary bg-surface-card border border-hairline px-3 py-2 rounded-lg">
+                <strong className="uppercase text-brand-teal mr-1.5">{role}</strong>
+                {profile?.full_name || user.email}
+              </span>
+              <button
+                onClick={() => onSignOut?.()}
+                className="font-button text-button text-primary bg-surface-card border border-hairline px-4 py-2.5 rounded-lg hover:bg-surface-strong transition-colors"
+              >
+                Log Out
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => onOpenAuth?.('login')}
+                className="font-button text-button text-primary bg-surface-card border border-hairline px-5 py-2.5 rounded-lg hover:bg-surface-strong transition-colors"
+              >
+                Log In
+              </button>
+              {isSupabaseAuth ? (
+                <button
+                  onClick={() => onOpenAuth?.('signup')}
+                  className="font-button text-button text-on-primary bg-primary px-5 py-2.5 rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1 shadow-sm"
+                >
+                  <span>Sign Up</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleNav('/search')}
+                  className="font-button text-button text-on-primary bg-primary px-5 py-2.5 rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1 shadow-sm"
+                >
+                  <span>Get Started</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
 
         {/* Mobile menu button */}
@@ -114,21 +153,44 @@ export function Header({ currentPath: propPath, onNavigate, onPrefetch, onOpenAu
             </NavLink>
           ))}
           <div className="pt-sm mt-xs border-t border-hairline flex flex-col gap-xs">
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false)
-                onOpenAuth?.('login')
-              }}
-              className="w-full text-center font-button text-button py-2.5 bg-background border border-hairline rounded-lg text-primary"
-            >
-              Log In
-            </button>
-            <button
-              onClick={() => handleNav('/search')}
-              className="w-full text-center font-button text-button py-2.5 bg-primary text-on-primary rounded-lg font-bold"
-            >
-              Get Started
-            </button>
+            {user ? (
+              <>
+                <p className="text-xs text-body-muted px-2 py-1">
+                  Signed in as <strong className="text-primary">{profile?.full_name || user.email}</strong> ({role})
+                </p>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    onSignOut?.()
+                  }}
+                  className="w-full text-center font-button text-button py-2.5 bg-background border border-hairline rounded-lg text-primary"
+                >
+                  Log Out
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    onOpenAuth?.('login')
+                  }}
+                  className="w-full text-center font-button text-button py-2.5 bg-background border border-hairline rounded-lg text-primary"
+                >
+                  Log In
+                </button>
+                <button
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    if (isSupabaseAuth) onOpenAuth?.('signup')
+                    else handleNav('/search')
+                  }}
+                  className="w-full text-center font-button text-button py-2.5 bg-primary text-on-primary rounded-lg font-bold"
+                >
+                  {isSupabaseAuth ? 'Sign Up' : 'Get Started'}
+                </button>
+              </>
+            )}
           </div>
         </nav>
       )}

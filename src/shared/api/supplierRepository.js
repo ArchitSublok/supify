@@ -1,5 +1,6 @@
 import { workspaceRepository } from './workspaceRepository.js'
 import { fetchJson } from './httpClient'
+import { isSupabaseConfigured, supabase } from './supabaseClient'
 import { env } from '../config/env'
 import { toSupplier, toVerificationTask } from '../../entities/supplier/model/adapter'
 
@@ -19,10 +20,34 @@ function delay(ms, signal) {
   })
 }
 
+async function fetchSuppliersFromSource() {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('suppliers')
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (error) throw new Error(error.message || 'Failed to load suppliers from Supabase.')
+    return data || []
+  }
+  return fetchJson(SUPPLIERS_URL)
+}
+
+async function fetchTasksFromSource() {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('verification_tasks')
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (error) throw new Error(error.message || 'Failed to load verification queue from Supabase.')
+    return data || []
+  }
+  return fetchJson(TASKS_URL)
+}
+
 async function loadSuppliers(signal) {
   if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
   if (!suppliersPromise) {
-    suppliersPromise = fetchJson(SUPPLIERS_URL).catch((err) => {
+    suppliersPromise = fetchSuppliersFromSource().catch((err) => {
       suppliersPromise = null
       throw err
     })
@@ -33,7 +58,7 @@ async function loadSuppliers(signal) {
 async function loadTasks(signal) {
   if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
   if (!tasksPromise) {
-    tasksPromise = fetchJson(TASKS_URL).catch((err) => {
+    tasksPromise = fetchTasksFromSource().catch((err) => {
       tasksPromise = null
       throw err
     })
@@ -43,6 +68,16 @@ async function loadTasks(signal) {
 
 function findSupplierWire(supplierWires, supplierId) {
   return supplierWires.find((supplier) => supplier.id === supplierId)
+}
+
+function slugify(text) {
+  const base = String(text || 'supplier')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32)
+  const suffix = Math.random().toString(16).slice(2, 6)
+  return `${base || 'supplier'}-${suffix}`
 }
 
 function filterAndSort(supplierWires, filters = {}) {
@@ -83,7 +118,138 @@ export const supplierRepository = {
   saveWorkspaceDraft: (draft, options) => workspaceRepository.saveWorkspaceDraft(draft, options),
   resetWorkspaceDraft: (options) => workspaceRepository.resetWorkspaceDraft(options),
   uploadEvidence: (file, options) => workspaceRepository.uploadEvidence(file, options),
-  submitWorkspace: (payload, options) => workspaceRepository.submitWorkspace(payload, options),
+
+  async submitWorkspace(payload, options) {
+    if (!isSupabaseConfigured || !supabase) {
+      return workspaceRepository.submitWorkspace(payload, options)
+    }
+
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    const user = authData?.user
+    if (authError || !user) {
+      throw new Error('Please log in with a Supplier account before submitting your profile.')
+    }
+
+    const values = payload.values || {}
+    const evidence = payload.evidence || []
+    const supplierId = slugify(values.tradeName || values.legalName)
+    const today = new Date().toISOString().slice(0, 10)
+    const location = values.location || ''
+    const region = /\b(india|in)\b/i.test(location) ? 'India' : 'Global'
+
+    const claims = [
+      {
+        key: 'gst_registration',
+        label: 'GST registration',
+        value: values.gstNumber || 'Submitted',
+        state: 'under_review',
+        method: 'self_declared',
+        verified_at: null,
+        valid_until: null,
+        evidence_count: evidence.length,
+        evidence: evidence.map((item) => ({
+          kind: 'document',
+          label: item.name,
+          issued_on: today,
+        })),
+      },
+      {
+        key: 'quality_management',
+        label: 'Quality management process',
+        value: values.qualityProcess || 'Self-declared process',
+        state: 'submitted',
+        method: 'self_declared',
+        verified_at: null,
+        valid_until: null,
+        evidence_count: 0,
+        evidence: [],
+      },
+    ]
+
+    const { error: insertError } = await supabase.from('suppliers').insert({
+      id: supplierId,
+      owner_id: user.id,
+      legal_name: values.legalName,
+      trade_name: values.tradeName || values.legalName,
+      location,
+      region,
+      category: values.category,
+      description: values.qualityProcess || 'Self-declared supplier awaiting independent verification.',
+      capacity: values.capacity,
+      moq: values.moq,
+      lead_time: values.leadTime,
+      claims,
+    })
+
+    if (insertError) {
+      if (insertError.code === '42501') {
+        throw new Error('Only accounts with the Supplier role can submit a supplier profile.')
+      }
+      throw new Error(insertError.message || 'Could not save supplier to Supabase.')
+    }
+
+    const taskId = `VT-${Math.floor(1000 + Math.random() * 9000)}`
+    const { error: taskError } = await supabase.from('verification_tasks').insert({
+      id: taskId,
+      supplier_id: supplierId,
+      claim_key: 'gst_registration',
+      claim_label: 'GST registration',
+      state: 'queued',
+      priority: 'High',
+      assigned_to: 'Unassigned',
+      sla: 'Due today',
+      evidence_count: evidence.length,
+    })
+
+    if (taskError) {
+      throw new Error(taskError.message || 'Supplier saved, but queueing the verification task failed.')
+    }
+
+    this.clearCache()
+    return {
+      id: supplierId,
+      status: 'submitted',
+      submittedAt: new Date().toISOString(),
+    }
+  },
+
+  async recordVerificationDecision({
+    supplierId,
+    taskId = null,
+    decision,
+    method = 'human_audit',
+    rationale = '',
+  }) {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: true, localOnly: true }
+    }
+
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    const user = authData?.user
+    if (authError || !user) {
+      throw new Error('Please log in with a Verifier account to record verification decisions.')
+    }
+
+    const { error } = await supabase.from('verification_decisions').insert({
+      supplier_id: supplierId,
+      task_id: taskId,
+      verifier_id: user.id,
+      decision,
+      method,
+      rationale,
+    })
+
+    if (error) {
+      if (error.code === '42501') {
+        throw new Error('Only Verifier accounts are authorized by the database to record decisions.')
+      }
+      throw new Error(error.message || 'Could not record verification decision.')
+    }
+
+    this.clearCache()
+    const supplier = await this.getById(supplierId)
+    return { ok: true, supplier }
+  },
 
   clearCache() {
     suppliersPromise = null
