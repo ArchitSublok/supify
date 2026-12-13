@@ -12,6 +12,7 @@ export const roleLabels = {
 }
 
 const roles = Object.keys(roleLabels)
+const SIGNUP_ROLES = ['buyer', 'supplier']
 
 function readStoredRole() {
   if (isSupabaseConfigured) return 'buyer'
@@ -43,16 +44,33 @@ export function UserRoleProvider({ children }) {
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return
     let mounted = true
+    let syncId = 0
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return
-      setUser(data?.session?.user ?? null)
+    async function syncSession(session) {
+      const currentId = ++syncId
+      const nextUser = session?.user ?? null
+      if (!nextUser) {
+        if (!mounted || currentId !== syncId) return
+        setUser(null)
+        setProfile(null)
+        setRoleState('buyer')
+        setAuthLoading(false)
+        return
+      }
+
+      setAuthLoading(true)
+      const loaded = await fetchProfile(nextUser.id)
+      if (!mounted || currentId !== syncId) return
+      setUser(nextUser)
+      setProfile(loaded)
+      setRoleState(loaded?.role && roles.includes(loaded.role) ? loaded.role : 'buyer')
       setAuthLoading(false)
-    })
+    }
+
+    supabase.auth.getSession().then(({ data }) => syncSession(data?.session))
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return
-      setUser(session?.user ?? null)
+      syncSession(session)
     })
 
     return () => {
@@ -61,43 +79,12 @@ export function UserRoleProvider({ children }) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return
-    let active = true
-
-    if (!user) {
-      setProfile(null)
-      setRoleState('buyer')
-      return
-    }
-
-    fetchProfile(user.id).then((loaded) => {
-      if (!active) return
-      setProfile(loaded)
-      const nextRole = loaded?.role && roles.includes(loaded.role) ? loaded.role : 'buyer'
-      setRoleState(nextRole)
-    })
-
-    return () => { active = false }
-  }, [user])
-
   const setRole = useCallback((nextRole) => {
     if (!roles.includes(nextRole) || isSupabaseConfigured) return
     setRoleState(nextRole)
     try {
       localStorage.setItem(ROLE_KEY, nextRole)
     } catch {}
-  }, [])
-
-  const cycleRole = useCallback(() => {
-    if (isSupabaseConfigured) return
-    setRoleState((current) => {
-      const next = roles[(roles.indexOf(current) + 1) % roles.length]
-      try {
-        localStorage.setItem(ROLE_KEY, next)
-      } catch {}
-      return next
-    })
   }, [])
 
   const signIn = useCallback(async ({ email, password }) => {
@@ -113,7 +100,7 @@ export function UserRoleProvider({ children }) {
 
   const signUp = useCallback(async ({ email, password, fullName = '', role: requestedRole = 'buyer' }) => {
     if (!supabase) throw new Error('Supabase is not configured.')
-    const safeRole = roles.includes(requestedRole) ? requestedRole : 'buyer'
+    const safeRole = SIGNUP_ROLES.includes(requestedRole) ? requestedRole : 'buyer'
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -142,7 +129,6 @@ export function UserRoleProvider({ children }) {
     () => ({
       role,
       setRole,
-      cycleRole,
       user,
       profile,
       authLoading,
@@ -151,7 +137,7 @@ export function UserRoleProvider({ children }) {
       signUp,
       signOut,
     }),
-    [role, setRole, cycleRole, user, profile, authLoading, signIn, signUp, signOut],
+    [role, setRole, user, profile, authLoading, signIn, signUp, signOut],
   )
 
   return <UserRoleContext.Provider value={value}>{children}</UserRoleContext.Provider>

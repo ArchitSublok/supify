@@ -77,4 +77,33 @@ describe('downloadVerificationPDF', () => {
     expect(createObjectURLSpy).not.toHaveBeenCalled()
     createObjectURLSpy.mockRestore()
   })
+
+  it('prints honest sanctions status and real revoked/expired claim states in the PDF', async () => {
+    const mockAnchor = { href: '', download: '', click: vi.fn() }
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => (tag === 'a' ? mockAnchor : document.createElement(tag)))
+    vi.spyOn(document.body, 'appendChild').mockImplementation(() => {})
+    vi.spyOn(document.body, 'removeChild').mockImplementation(() => {})
+    const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:honest-pdf')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
+    downloadVerificationPDF({
+      id: 'deccan-polymers',
+      tradeName: 'Deccan Polymers',
+      legalName: 'Deccan Polymers Ltd',
+      trust: { band: 'unverified', pillars: [] },
+      claims: [
+        { label: 'ISO 9001', value: 'ISO-123', state: 'revoked' },
+        { label: 'GST Registration', value: '27AAA', state: 'expired' },
+      ],
+    }, 10)
+
+    const blob = createObjectURLSpy.mock.calls[0][0]
+    const pdfText = new TextDecoder('latin1').decode(await blob.arrayBuffer())
+    expect(pdfText).toContain('NOT CHECKED')
+    expect(pdfText).toContain('REVOKED')
+    expect(pdfText).toContain('EXPIRED')
+    expect(pdfText).not.toContain('CLEARED')
+    expect(pdfText).not.toContain('IN REVIEW')
+    vi.restoreAllMocks()
+  })
 })

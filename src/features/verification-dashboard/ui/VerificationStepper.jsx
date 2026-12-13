@@ -1,16 +1,42 @@
 import { memo } from 'react'
 
-export const VerificationStepper = memo(function VerificationStepper({ activeStep, onSelectStep, registryStatus }) {
+export const VerificationStepper = memo(function VerificationStepper({ activeStep, onSelectStep, registryStatus, supplier = null, approvedState = false }) {
+  const claims = supplier?.claims || []
+  const verifiedClaims = claims.filter((c) => c.state === 'verified').length
+  const totalClaims = claims.length
+  const isApproved = Boolean(
+    approvedState || supplier?.trust?.band === 'verified' || supplier?.trust?.band === 'audited',
+  )
+
   const steps = [
     {
       label: '1. Legal Entity Check',
-      sub: registryStatus === 'pending_external' ? 'Querying GLEIF…' : registryStatus === 'matched' ? 'LEI Record Found' : registryStatus === 'provider_unavailable' ? 'Registry Unavailable' : 'Checked',
-      done: registryStatus === 'matched' || registryStatus === 'no_match',
+      sub:
+        registryStatus === 'pending_external'
+          ? 'Querying GLEIF…'
+          : registryStatus === 'matched'
+            ? 'LEI Record Found'
+            : registryStatus === 'no_match'
+              ? 'No LEI Match'
+              : registryStatus === 'provider_unavailable'
+                ? 'Registry Unavailable'
+                : 'Not checked',
+      done: registryStatus === 'matched',
       inProgress: registryStatus === 'pending_external',
     },
-    { label: '2. Sanctions & Watchlist', sub: '0 Hits · Cleared', done: true },
-    { label: '3. Document Evidence', sub: 'Claims Inspected', done: true },
-    { label: '4. Verifier Sign-off', sub: 'Append-only Ledger', done: false, inProgress: true },
+    { label: '2. Sanctions & Watchlist', sub: 'Not checked', done: false, inProgress: false },
+    {
+      label: '3. Document Evidence',
+      sub: `${verifiedClaims}/${totalClaims} Claims Verified`,
+      done: totalClaims > 0 && verifiedClaims === totalClaims,
+      inProgress: totalClaims > 0 && verifiedClaims < totalClaims,
+    },
+    {
+      label: '4. Verifier Sign-off',
+      sub: isApproved ? 'Attested' : 'Pending Sign-off',
+      done: isApproved,
+      inProgress: !isApproved,
+    },
   ]
 
   return (

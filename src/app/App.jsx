@@ -81,6 +81,9 @@ export default function App() {
   const handleBackToSearch = useCallback(() => handleNavigate('/search'), [handleNavigate])
   const handleOpenAuth = useCallback((mode) => {
     setAuthError('')
+    if (mode === 'signup') {
+      setSelectedRole((current) => (current === 'verifier' ? 'buyer' : current))
+    }
     setAuthModalMode(mode)
   }, [])
 
@@ -238,8 +241,8 @@ export default function App() {
             <FormField
               name="role"
               label={authModalMode === 'signup' ? 'Account Role' : 'Login as'}
-              options={['buyer', 'supplier', 'verifier']}
-              value={selectedRole}
+              options={authModalMode === 'signup' ? ['buyer', 'supplier'] : ['buyer', 'supplier', 'verifier']}
+              value={authModalMode === 'signup' && selectedRole === 'verifier' ? 'buyer' : selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
             />
           )}
@@ -260,7 +263,11 @@ export default function App() {
                 New to Supify?{' '}
                 <button
                   type="button"
-                  onClick={() => { setAuthError(''); setAuthModalMode('signup') }}
+                  onClick={() => {
+                    setAuthError('')
+                    setSelectedRole((current) => (current === 'verifier' ? 'buyer' : current))
+                    setAuthModalMode('signup')
+                  }}
                   className="text-brand-teal font-semibold hover:underline"
                 >
                   Create an account

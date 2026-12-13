@@ -1,5 +1,5 @@
 import { workspaceRepository } from './workspaceRepository.js'
-import { fetchJson } from './httpClient'
+import { fetchJson, sleep } from './httpClient'
 import { isSupabaseConfigured, supabase } from './supabaseClient'
 import { env } from '../config/env'
 import { toSupplier, toVerificationTask } from '../../entities/supplier/model/adapter'
@@ -9,16 +9,7 @@ const TASKS_URL = `${env.API_BASE_URL}/data/verification-tasks.json`
 
 let suppliersPromise = null
 let tasksPromise = null
-
-function delay(ms, signal) {
-  if (!ms || ms <= 0) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'))
-    const onAbort = () => { clearTimeout(id); reject(new DOMException('Aborted', 'AbortError')) }
-    const id = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve() }, ms)
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
+const insertedSuppliersByKey = new Map()
 
 async function fetchSuppliersFromSource() {
   if (isSupabaseConfigured && supabase) {
@@ -45,7 +36,7 @@ async function fetchTasksFromSource() {
 }
 
 async function loadSuppliers(signal) {
-  if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
+  if (env.SIMULATED_LATENCY_MS > 0) await sleep(env.SIMULATED_LATENCY_MS, signal)
   if (!suppliersPromise) {
     suppliersPromise = fetchSuppliersFromSource().catch((err) => {
       suppliersPromise = null
@@ -56,7 +47,7 @@ async function loadSuppliers(signal) {
 }
 
 async function loadTasks(signal) {
-  if (env.SIMULATED_LATENCY_MS > 0) await delay(env.SIMULATED_LATENCY_MS, signal)
+  if (env.SIMULATED_LATENCY_MS > 0) await sleep(env.SIMULATED_LATENCY_MS, signal)
   if (!tasksPromise) {
     tasksPromise = fetchTasksFromSource().catch((err) => {
       tasksPromise = null
@@ -70,13 +61,15 @@ function findSupplierWire(supplierWires, supplierId) {
   return supplierWires.find((supplier) => supplier.id === supplierId)
 }
 
-function slugify(text) {
+function slugify(text, idempotencyKey = '') {
   const base = String(text || 'supplier')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 32)
-  const suffix = Math.random().toString(16).slice(2, 6)
+  const suffix = idempotencyKey
+    ? String(idempotencyKey).replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8)
+    : crypto.randomUUID().replace(/-/g, '').slice(0, 8)
   return `${base || 'supplier'}-${suffix}`
 }
 
@@ -119,9 +112,14 @@ export const supplierRepository = {
   resetWorkspaceDraft: (options) => workspaceRepository.resetWorkspaceDraft(options),
   uploadEvidence: (file, options) => workspaceRepository.uploadEvidence(file, options),
 
-  async submitWorkspace(payload, options) {
+  async submitWorkspace(payload, options = {}) {
     if (!isSupabaseConfigured || !supabase) {
       return workspaceRepository.submitWorkspace(payload, options)
+    }
+
+    const { idempotencyKey = '', signal } = options
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
     }
 
     const { data: authData, error: authError } = await supabase.auth.getUser()
@@ -132,7 +130,8 @@ export const supplierRepository = {
 
     const values = payload.values || {}
     const evidence = payload.evidence || []
-    const supplierId = slugify(values.tradeName || values.legalName)
+    const supplierId = (idempotencyKey && insertedSuppliersByKey.get(idempotencyKey))
+      || slugify(values.tradeName || values.legalName, idempotencyKey)
     const today = new Date().toISOString().slice(0, 10)
     const location = values.location || ''
     const region = /\b(india|in)\b/i.test(location) ? 'India' : 'Global'
@@ -166,29 +165,37 @@ export const supplierRepository = {
       },
     ]
 
-    const { error: insertError } = await supabase.from('suppliers').insert({
-      id: supplierId,
-      owner_id: user.id,
-      legal_name: values.legalName,
-      trade_name: values.tradeName || values.legalName,
-      location,
-      region,
-      category: values.category,
-      description: values.qualityProcess || 'Self-declared supplier awaiting independent verification.',
-      capacity: values.capacity,
-      moq: values.moq,
-      lead_time: values.leadTime,
-      claims,
-    })
+    if (!idempotencyKey || !insertedSuppliersByKey.has(idempotencyKey)) {
+      const { error: insertError } = await supabase.from('suppliers').insert({
+        id: supplierId,
+        owner_id: user.id,
+        legal_name: values.legalName,
+        trade_name: values.tradeName || values.legalName,
+        location,
+        region,
+        category: values.category,
+        description: values.qualityProcess || 'Self-declared supplier awaiting independent verification.',
+        capacity: values.capacity,
+        moq: values.moq,
+        lead_time: values.leadTime,
+        claims,
+      })
 
-    if (insertError) {
-      if (insertError.code === '42501') {
-        throw new Error('Only accounts with the Supplier role can submit a supplier profile.')
+      if (insertError && !(idempotencyKey && insertError.code === '23505')) {
+        if (insertError.code === '42501') {
+          throw new Error('Only accounts with the Supplier role can submit a supplier profile.')
+        }
+        throw new Error(insertError.message || 'Could not save supplier to Supabase.')
       }
-      throw new Error(insertError.message || 'Could not save supplier to Supabase.')
+
+      if (idempotencyKey) insertedSuppliersByKey.set(idempotencyKey, supplierId)
     }
 
-    const taskId = `VT-${Math.floor(1000 + Math.random() * 9000)}`
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+
+    const taskId = idempotencyKey ? `VT-${idempotencyKey}` : `VT-${crypto.randomUUID()}`
     const { error: taskError } = await supabase.from('verification_tasks').insert({
       id: taskId,
       supplier_id: supplierId,
@@ -201,10 +208,11 @@ export const supplierRepository = {
       evidence_count: evidence.length,
     })
 
-    if (taskError) {
+    if (taskError && !(idempotencyKey && taskError.code === '23505')) {
       throw new Error(taskError.message || 'Supplier saved, but queueing the verification task failed.')
     }
 
+    if (idempotencyKey) insertedSuppliersByKey.delete(idempotencyKey)
     this.clearCache()
     return {
       id: supplierId,

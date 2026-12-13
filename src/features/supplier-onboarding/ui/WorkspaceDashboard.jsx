@@ -5,6 +5,7 @@ import { useTaskStore } from '../model/taskStore.js'
 import { validateValues } from '../model/validation.js'
 import { allFields } from '../model/fields.js'
 import { FormField } from '../../../shared/ui/FormField'
+import { isSupabaseConfigured } from '../../../shared/api/supabaseClient'
 import { DraftStatus } from './WorkspaceLayout'
 
 export function WorkspaceDashboard() {
@@ -51,7 +52,9 @@ export function WorkspaceDashboard() {
           <div className="border-t border-hairline pt-5"><DraftStatus /></div>
           <p className="text-sm">
             {state.submit.receipt
-              ? 'Demo submission received. A real verification review has not started.'
+              ? (isSupabaseConfigured || state.submit.receipt.status === 'submitted'
+                ? 'Listing submitted to Supabase and queued for verifier review.'
+                : 'Demo submission received. A real verification review has not started.')
               : 'Complete your listing, check your portfolio, and submit when ready.'}
           </p>
           {state.submit.receipt && <p className="text-xs break-all">Receipt: {state.submit.receipt.id}</p>}

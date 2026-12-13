@@ -22,6 +22,7 @@ export function VerificationDashboard({ onShowToast }) {
 
   const [activeStep, setActiveStep] = useState(0)
   const [approvedState, setApprovedState] = useState(false)
+  const [approvingSupplier, setApprovingSupplier] = useState(false)
   const [verifySupplier, setVerifySupplier] = useState(null)
   const [supplierStatus, setSupplierStatus] = useState('loading') // loading | ready | error
   const [supplierError, setSupplierError] = useState('')
@@ -121,6 +122,7 @@ export function VerificationDashboard({ onShowToast }) {
   }, [searchParams, setSearchParams])
 
   const handleApproveSupplier = () => {
+    if (approvingSupplier || approvedState) return
     if (currentUserRole !== 'verifier') {
       onShowToast?.('Only verifiers are authorized to approve suppliers.', 'error')
       return
@@ -130,6 +132,7 @@ export function VerificationDashboard({ onShowToast }) {
       onShowToast?.(`Supplier verification for ${verifySupplier?.tradeName} approved and appended to immutable ledger!`)
       return
     }
+    setApprovingSupplier(true)
     supplierRepository
       .recordVerificationDecision({
         supplierId: verifySupplier.id,
@@ -145,6 +148,9 @@ export function VerificationDashboard({ onShowToast }) {
       .catch((err) => {
         onShowToast?.(err?.message || 'Could not approve supplier.', 'error')
       })
+      .finally(() => {
+        setApprovingSupplier(false)
+      })
   }
 
   const handleDownloadPDF = async () => {
@@ -155,6 +161,10 @@ export function VerificationDashboard({ onShowToast }) {
   }
 
   const handleApproveTask = useCallback((taskId) => {
+    if (currentUserRole !== 'verifier') {
+      onShowToast?.('Only verifiers are authorized to issue attestations.', 'error')
+      return
+    }
     if (!isSupabaseConfigured) {
       setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, state: 'approved' } : t)))
       onShowToast?.(`Task ${taskId} verified and attestation issued!`)
@@ -180,7 +190,7 @@ export function VerificationDashboard({ onShowToast }) {
       .catch((err) => {
         onShowToast?.(err?.message || 'Could not issue attestation.', 'error')
       })
-  }, [onShowToast, tasks, verifySupplier?.id])
+  }, [currentUserRole, onShowToast, tasks, verifySupplier?.id])
 
   if (activeTab === 'run' && supplierStatus === 'loading') return <PageSkeleton />
 
@@ -253,14 +263,14 @@ export function VerificationDashboard({ onShowToast }) {
               {currentUserRole === 'verifier' ? (
                 <button
                   type="button"
-                  disabled={approvedState}
+                  disabled={approvedState || approvingSupplier}
                   onClick={handleApproveSupplier}
                   className={`font-button text-button rounded-lg px-5 py-2.5 transition-opacity flex items-center gap-1.5 font-bold shadow ${
-                    approvedState ? 'bg-brand-mint text-brand-teal' : 'bg-brand-teal text-on-primary hover:opacity-90'
+                    approvedState ? 'bg-brand-mint text-brand-teal' : 'bg-brand-teal text-on-primary hover:opacity-90 disabled:opacity-60'
                   }`}
                 >
                   <span className="material-symbols-outlined text-[18px]" data-fill="true">check_circle</span>
-                  {approvedState ? 'Supplier Approved ✓' : 'Approve Supplier'}
+                  {approvedState ? 'Supplier Approved ✓' : approvingSupplier ? 'Approving…' : 'Approve Supplier'}
                 </button>
               ) : (
                 <span className="text-xs text-body-muted italic px-2">Only verifiers can approve suppliers.</span>
@@ -272,6 +282,8 @@ export function VerificationDashboard({ onShowToast }) {
             activeStep={activeStep}
             onSelectStep={setActiveStep}
             registryStatus={registry.status}
+            supplier={verifySupplier}
+            approvedState={approvedState}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-lg">
@@ -291,6 +303,7 @@ export function VerificationDashboard({ onShowToast }) {
             tasks={tasks}
             loading={queueLoading}
             error={queueError}
+            canApprove={currentUserRole === 'verifier'}
             onRetry={() => { supplierRepository.clearCache(); setQueueRetry((n) => n + 1) }}
             onApproveTask={handleApproveTask}
           />

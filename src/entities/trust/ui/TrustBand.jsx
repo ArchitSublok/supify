@@ -5,25 +5,21 @@ const bandMeta = {
     icon: 'error_outline',
     label: 'Unverified',
     colorClass: 'text-body-muted bg-surface-container border-hairline',
-    badgeClass: 'bg-surface-strong text-primary border-hairline',
   },
   basic: {
     icon: 'hourglass_empty',
     label: 'Basic Standing',
     colorClass: 'text-brand-ochre bg-brand-ochre/15 border-brand-ochre/30',
-    badgeClass: 'bg-brand-ochre/20 text-primary border-brand-ochre/30',
   },
   verified: {
     icon: 'verified',
     label: 'Verified',
     colorClass: 'text-brand-teal bg-brand-mint/25 border-brand-teal/30',
-    badgeClass: 'bg-brand-teal text-on-primary',
   },
   audited: {
     icon: 'verified_user',
     label: 'Audited & High Trust',
     colorClass: 'text-brand-teal bg-brand-mint/40 border-brand-teal/40',
-    badgeClass: 'bg-brand-teal text-on-primary',
   },
 }
 
