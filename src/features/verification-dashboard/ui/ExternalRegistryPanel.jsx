@@ -84,17 +84,17 @@ export const ExternalRegistryPanel = memo(function ExternalRegistryPanel({ suppl
       </section>
 
       {/* Sanctions & Watchlists Summary */}
-      <section className="bg-brand-peach rounded-xl p-lg flex flex-col justify-between text-primary border border-primary/20 shadow-sm">
+      <section className="bg-surface-card rounded-xl p-lg flex flex-col justify-between text-primary border border-hairline shadow-sm">
         <div className="flex justify-between items-start mb-3">
           <div>
             <h3 className="font-title-md text-title-md font-bold">Sanctions &amp; Watchlists</h3>
-            <p className="font-body-sm text-body-sm opacity-85">OFAC, UN &amp; EU consolidated lists</p>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">OFAC, UN &amp; EU consolidated lists</p>
           </div>
-          <span className="material-symbols-outlined text-2xl">shield_lock</span>
+          <span className="material-symbols-outlined text-2xl text-body-muted">policy</span>
         </div>
-        <div className="flex items-center gap-3 bg-white/60 p-3 rounded-lg border border-white/40 text-xs">
-          <span className="material-symbols-outlined text-xl text-brand-coral" data-fill="true">gpp_good</span>
-          <span><strong>0 Hits Found</strong> — {supplier.tradeName} has clean standing.</span>
+        <div className="flex items-center gap-3 bg-surface p-3 rounded-lg border border-hairline text-xs text-on-surface-variant">
+          <span className="material-symbols-outlined text-xl text-body-muted">info</span>
+          <span><strong className="text-primary">Not Checked</strong> — Automated sanctions screening is not yet connected for {supplier.tradeName}.</span>
         </div>
       </section>
     </div>

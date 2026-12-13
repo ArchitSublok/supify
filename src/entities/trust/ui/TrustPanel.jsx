@@ -2,13 +2,17 @@ import { TrustBand } from './TrustBand'
 
 function formatValidity(value) {
   if (!value) return 'Pending full audit'
-  const isExpired = new Date(value).getTime() < Date.now()
+  const time = Date.parse(value)
+  if (Number.isNaN(time)) return 'Validity unavailable'
+  const isExpired = time < Date.now()
   const formatter = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-  return (isExpired ? 'Expired ' : 'Valid until ') + formatter.format(new Date(value))
+  return (isExpired ? 'Expired ' : 'Valid until ') + formatter.format(new Date(time))
 }
 
 export function TrustPanel({ trust }) {
   if (!trust) return null
+  const validUntilTime = trust.validUntil ? Date.parse(trust.validUntil) : NaN
+  const isExpired = !Number.isNaN(validUntilTime) && validUntilTime < Date.now()
 
   return (
     <div className="bg-brand-teal text-on-primary rounded-xl p-lg flex flex-col gap-md shadow-md border-2 border-primary">
@@ -21,7 +25,7 @@ export function TrustPanel({ trust }) {
         </div>
         <div className="text-right">
           <span className="text-xs text-brand-mint block">Validity</span>
-          <span className={`text-xs font-semibold ${trust.validUntil && new Date(trust.validUntil).getTime() < Date.now() ? 'text-brand-peach' : 'text-white'}`}>
+          <span className={`text-xs font-semibold ${isExpired ? 'text-brand-peach' : 'text-white'}`}>
             {formatValidity(trust.validUntil)}
           </span>
         </div>

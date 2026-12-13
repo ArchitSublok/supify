@@ -98,6 +98,12 @@ export function ComparisonScreen() {
   }, [selectedIds, setIds])
 
   const selectTopTwo = () => { if (suppliers?.length) setIds(suppliers.slice(0, 2).map((s) => s.id)) }
+  const addAnother = useCallback(() => {
+    if (!suppliers?.length) return
+    const existing = selected.map((s) => s.id)
+    const nextCandidate = suppliers.find((s) => !selectedIds.has(s.id))
+    if (nextCandidate) setIds([...existing, nextCandidate.id])
+  }, [suppliers, selected, selectedIds, setIds])
 
   if (hasError) {
     return (
@@ -136,9 +142,9 @@ export function ComparisonScreen() {
               </button>
             )}
             {selected.length < 2 && (
-              <button type="button" onClick={selectTopTwo} className="px-4 py-2 text-xs font-bold text-on-primary bg-primary rounded-lg hover:opacity-90 shadow-sm flex items-center gap-1">
+              <button type="button" onClick={selected.length === 1 ? addAnother : selectTopTwo} className="px-4 py-2 text-xs font-bold text-on-primary bg-primary rounded-lg hover:opacity-90 shadow-sm flex items-center gap-1">
                 <span className="material-symbols-outlined text-sm">compare_arrows</span>
-                Compare Top 2
+                {selected.length === 1 ? 'Add Another' : 'Compare Top 2'}
               </button>
             )}
           </div>
@@ -206,7 +212,7 @@ export function ComparisonScreen() {
               {selected.length === 1 && (
                 <div className="bg-brand-mint/20 border border-brand-teal/30 rounded-xl p-3.5 flex items-center justify-between text-xs text-primary">
                   <span>Viewing <strong>{selected[0].tradeName}</strong>. Check 1 more candidate to compare side by side.</span>
-                  <button type="button" onClick={selectTopTwo} className="font-bold text-brand-teal hover:underline shrink-0 ml-3">+ Add Another</button>
+                  <button type="button" onClick={addAnother} className="font-bold text-brand-teal hover:underline shrink-0 ml-3">+ Add Another</button>
                 </div>
               )}
               <div className="bg-surface-card border border-hairline rounded-2xl shadow-sm overflow-x-auto">

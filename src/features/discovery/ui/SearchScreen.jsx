@@ -72,7 +72,7 @@ export function SearchScreen({ onOpenSupplier = null }) {
     const filters = { query: urlQuery, band, region, industry, certs, leadMax, sortBy }
     const req = viewMode === 'stream'
       ? supplierRepository.search(filters, { signal: controller.signal }).then((all) => ({
-          items: all.slice(0, streamLimit),
+          items: all,
           total: all.length,
           totalPages: Math.max(1, Math.ceil(all.length / PAGE_SIZE)),
         }))
@@ -95,9 +95,10 @@ export function SearchScreen({ onOpenSupplier = null }) {
       })
 
     return () => controller.abort()
-  }, [urlQuery, band, region, industry, certs, leadMax, sortBy, page, viewMode, streamLimit, retryCount])
+  }, [urlQuery, band, region, industry, certs, leadMax, sortBy, page, viewMode, retryCount])
 
-  const hasMoreStream = viewMode === 'stream' && suppliers.length < total
+  const visibleSuppliers = viewMode === 'stream' ? suppliers.slice(0, streamLimit) : suppliers
+  const hasMoreStream = viewMode === 'stream' && visibleSuppliers.length < total
   const loadMore = useCallback(() => setStreamLimit((n) => n + PAGE_SIZE), [])
   const sentinelRef = useInfiniteScroll({ hasMore: hasMoreStream, loading, onLoadMore: loadMore })
 
@@ -208,7 +209,7 @@ export function SearchScreen({ onOpenSupplier = null }) {
       <section>
         <div className="mb-4 flex flex-wrap justify-between items-center gap-3">
           <p className="text-body-md text-body-muted font-medium">
-            Showing <strong className="text-primary">{suppliers.length}</strong> of <strong className="text-primary">{total}</strong> suppliers
+            Showing <strong className="text-primary">{visibleSuppliers.length}</strong> of <strong className="text-primary">{total}</strong> suppliers
           </p>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1 bg-surface-card border border-hairline rounded-lg p-0.5 text-xs" role="group" aria-label="List mode">
@@ -245,10 +246,10 @@ export function SearchScreen({ onOpenSupplier = null }) {
             <p className="text-body-muted max-w-md">{error}</p>
             <button type="button" onClick={() => { supplierRepository.clearCache(); setRetryCount((c) => c + 1) }} className="workspace-primary mt-2">Retry Search</button>
           </div>
-        ) : suppliers.length > 0 ? (
+        ) : visibleSuppliers.length > 0 ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 auto-rows-fr">
-              {suppliers.map((supplier) => (
+              {visibleSuppliers.map((supplier) => (
                 <div key={supplier.id} className="cv-auto h-full">
                   <SupplierCard supplier={supplier} onOpen={onOpenSupplier} />
                 </div>
@@ -259,7 +260,7 @@ export function SearchScreen({ onOpenSupplier = null }) {
             ) : (
               <div ref={sentinelRef} className="mt-8 text-center">
                 {hasMoreStream ? (
-                  <button type="button" onClick={loadMore} className="workspace-secondary">Load more suppliers ({total - suppliers.length} remaining)</button>
+                  <button type="button" onClick={loadMore} className="workspace-secondary">Load more suppliers ({total - visibleSuppliers.length} remaining)</button>
                 ) : (
                   <p className="text-xs text-body-muted">All {total} matching suppliers loaded.</p>
                 )}

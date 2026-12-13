@@ -2,7 +2,13 @@
  * Generates and downloads a valid %PDF-1.4 verification dossier for a supplier.
  */
 function escapePdfText(str) {
-  return str ? String(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') : ''
+  if (!str) return ''
+  return String(str)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\x20-\xFF]/g, '?')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)')
 }
 
 export function downloadVerificationPDF(supplier, overallScore = 85) {
@@ -23,6 +29,8 @@ export function downloadVerificationPDF(supplier, overallScore = 85) {
   const INK = '0.10 0.12 0.15'
   const MUTED = '0.35 0.40 0.45'
   const WHITE = '1 1 1'
+  const RED = '0.73 0.10 0.10'
+  const OCHRE = '0.75 0.48 0.10'
   const cmds = []
 
   const rect = (x, y, w, h, fill, stroke = null, lw = 0.5) => {
@@ -56,17 +64,20 @@ export function downloadVerificationPDF(supplier, overallScore = 85) {
 
   // Section 1: Pipeline
   text(40, 565, '1. VERIFICATION PIPELINE & AUDIT STATUS', 12, true)
+  const rawClaims = supplier.claims || []
+  const verifiedCount = rawClaims.filter((c) => c.state === 'verified').length
+  const totalClaims = rawClaims.length
   const steps = [
-    ['1. Identity & Legal Check', '100% COMPLETE · PASSED', 'Registry lookup verified'],
-    ['2. Sanctions & Watchlist', 'CLEARED · 0 HITS', 'Global AML/PEP screening negative'],
-    ['3. Financial Health', overallScore >= 70 ? 'VERIFIED · LOW RISK' : 'IN REVIEW · MODERATE', 'Payment standing reviewed'],
-    ['4. ESG & Quality', 'DATA SYNCED', 'Audit records attached'],
+    ['1. Identity & Legal Standing', band, supplier.trust?.methodLabel || 'Self-declared'],
+    ['2. Sanctions & Watchlist', 'NOT CHECKED', 'No automated sanctions screening run'],
+    ['3. Verification Recency', supplier.trust?.lastChecked || 'Pending check', supplier.trust?.gatesApplied?.length ? 'Trust gate active' : 'No active gates'],
+    ['4. Claims & Evidence', `${verifiedCount}/${totalClaims} VERIFIED`, 'See registered claims below'],
   ]
   let y = 540
   for (const [name, status, desc] of steps) {
     rect(40, y - 5, 532, 24, '0.97 0.98 0.99', '0.88 0.90 0.92')
     text(50, y + 4, name, 9, true)
-    text(240, y + 4, status, 8, true, TEAL)
+    text(240, y + 4, status, 8, true, status === 'NOT CHECKED' ? MUTED : TEAL)
     text(410, y + 4, desc, 8, false, MUTED)
     y -= 30
   }
@@ -75,36 +86,51 @@ export function downloadVerificationPDF(supplier, overallScore = 85) {
   y -= 10
   text(40, y, '2. MULTI-PILLAR TRUST EVALUATION', 12, true)
   y -= 25
-  const pillars = supplier.trust?.pillars || [['Identity', 74], ['Legal', 57], ['Quality', 18], ['Capability', 26]]
-  const colW = 532 / pillars.length
-  pillars.forEach((p, idx) => {
-    const pName = Array.isArray(p) ? p[0] : (p.name || 'Pillar')
-    const pScore = Array.isArray(p) ? p[1] : (p.score ?? 50)
-    const px = 40 + idx * colW
-    rect(px, y - 35, colW - 8, 50, '0.95 0.96 0.98', '0.85 0.87 0.90')
-    text(px + 10, y - 2, String(pName).toUpperCase(), 8, false, MUTED)
-    text(px + 10, y - 24, `${pScore}/100`, 16, true, TEAL)
-  })
+  const pillars = supplier.trust?.pillars || []
+  if (pillars.length > 0) {
+    const colW = 532 / pillars.length
+    pillars.forEach((p, idx) => {
+      const pName = Array.isArray(p) ? p[0] : (p.name || 'Pillar')
+      const pScore = Array.isArray(p) ? p[1] : (p.score ?? 50)
+      const px = 40 + idx * colW
+      rect(px, y - 35, colW - 8, 50, '0.95 0.96 0.98', '0.85 0.87 0.90')
+      text(px + 10, y - 2, String(pName).toUpperCase(), 8, false, MUTED)
+      text(px + 10, y - 24, `${pScore}/100`, 16, true, TEAL)
+    })
+  } else {
+    rect(40, y - 24, 532, 30, '0.95 0.96 0.98', '0.85 0.87 0.90')
+    text(50, y - 12, 'No verification pillars scored yet.', 9, false, MUTED)
+  }
 
   // Section 3: Claims
   y -= 60
   text(40, y, '3. REGISTERED CLAIMS & EVIDENCE LEDGER', 12, true)
   y -= 25
-  const claims = supplier.claims?.length
-    ? supplier.claims
-    : [{ label: 'GST Registration', value: 'Self-declared', state: 'under_review' }]
+  const claims = rawClaims.length
+    ? rawClaims
+    : [{ label: 'No claims recorded', value: 'Self-declared', state: 'submitted' }]
+
+  const claimStateMeta = {
+    verified: { label: 'VERIFIED', color: TEAL },
+    revoked: { label: 'REVOKED', color: RED },
+    expired: { label: 'EXPIRED', color: RED },
+    under_review: { label: 'UNDER REVIEW', color: OCHRE },
+    needs_more_info: { label: 'NEEDS INFO', color: OCHRE },
+    submitted: { label: 'SUBMITTED', color: MUTED },
+  }
 
   claims.slice(0, 4).forEach((c) => {
+    const stateInfo = claimStateMeta[c.state] || claimStateMeta.submitted
     rect(40, y - 8, 532, 26, '0.98 0.98 0.99', '0.88 0.90 0.92')
     text(50, y + 5, c.label || 'Claim', 9, true)
     text(220, y + 5, c.value || 'Self-declared', 8, false, MUTED)
-    text(460, y + 5, c.state === 'verified' ? 'VERIFIED' : 'IN REVIEW', 8, true, c.state === 'verified' ? TEAL : '0.85 0.55 0.10')
+    text(460, y + 5, stateInfo.label, 8, true, stateInfo.color)
     y -= 32
   })
 
   // Footer
   rect(40, 55, 532, 0.5, '0.85 0.87 0.90')
-  text(40, 42, 'CRYPTOGRAPHICALLY VERIFIED & AUDITABLE · SUPIFY LEDGER IMMUTABLE RECORD', 8, true, MUTED)
+  text(40, 42, 'SUPIFY VERIFICATION DOSSIER · GENERATED FROM CURRENT LEDGER RECORD', 8, true, MUTED)
   text(40, 30, `Certifies the multi-pillar verification status of ${tradeName} as of ${dateStr}.`, 7, false, '0.50 0.55 0.60')
 
   const stream = cmds.join('\n')

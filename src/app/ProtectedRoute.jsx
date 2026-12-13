@@ -1,8 +1,11 @@
 import { useContext } from 'react'
 import { UserRoleContext, roleLabels } from '../entities/user/model/UserRoleContext'
+import { PageSkeleton } from '../shared/ui/Skeleton'
 
 export function ProtectedRoute({ requiredRole, children }) {
   const session = useContext(UserRoleContext)
+  if (session?.authLoading) return <PageSkeleton />
+
   const activeRole = session?.role || 'buyer'
 
   if (activeRole === requiredRole) return children

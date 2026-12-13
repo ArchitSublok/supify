@@ -4,7 +4,7 @@ import { useInfiniteScroll } from '../../../shared/hooks/useInfiniteScroll'
 
 const BATCH_SIZE = 4
 
-export function ReviewQueueTable({ tasks, loading, error, onRetry, onApproveTask }) {
+export function ReviewQueueTable({ tasks, loading, error, canApprove = false, onRetry, onApproveTask }) {
   const [selectedTask, setSelectedTask] = useState(null)
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
 
@@ -127,20 +127,24 @@ export function ReviewQueueTable({ tasks, loading, error, onRetry, onApproveTask
                 <span className="font-bold text-primary">{selectedTask.sla}</span>
               </div>
             </div>
-            <div className="flex justify-end gap-3 pt-3 border-t border-hairline">
+            <div className="flex justify-end items-center gap-3 pt-3 border-t border-hairline">
               <button type="button" onClick={() => setSelectedTask(null)} className="workspace-secondary">
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onApproveTask(selectedTask.id)
-                  setSelectedTask(null)
-                }}
-                className="font-button text-button px-5 py-2.5 rounded-lg bg-brand-teal text-on-primary hover:opacity-90 font-bold shadow"
-              >
-                Issue Attestation (Approve)
-              </button>
+              {canApprove ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApproveTask(selectedTask.id)
+                    setSelectedTask(null)
+                  }}
+                  className="font-button text-button px-5 py-2.5 rounded-lg bg-brand-teal text-on-primary hover:opacity-90 font-bold shadow"
+                >
+                  Issue Attestation (Approve)
+                </button>
+              ) : (
+                <span className="text-xs text-body-muted italic">Only verifiers can issue attestations.</span>
+              )}
             </div>
           </div>
         )}

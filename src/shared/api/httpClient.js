@@ -8,9 +8,10 @@ export class HttpError extends Error {
   }
 }
 
-function sleep(ms, signal) {
+export function sleep(ms, signal) {
+  if (signal?.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
+  if (!ms || ms <= 0) return Promise.resolve()
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'))
     const onAbort = () => { clearTimeout(id); reject(new DOMException('Aborted', 'AbortError')) }
     const id = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve() }, ms)
     signal?.addEventListener('abort', onAbort, { once: true })

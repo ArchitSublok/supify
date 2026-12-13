@@ -35,7 +35,7 @@ afterEach(() => {
 function renderDashboard(role = 'verifier', initialEntry = '/verification?supplier=aravind-fasteners') {
   const onShowToast = vi.fn()
   const utils = render(
-    <UserRoleContext.Provider value={{ role, setRole: vi.fn(), cycleRole: vi.fn() }}>
+    <UserRoleContext.Provider value={{ role, setRole: vi.fn() }}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <VerificationDashboard onShowToast={onShowToast} />
       </MemoryRouter>
@@ -104,5 +104,20 @@ describe('VerificationDashboard (tested dashboard component set)', () => {
     await user.click(screen.getByRole('button', { name: /Issue Attestation/i }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Done')).toBeVisible()
+  })
+
+  it('prevents non-verifiers from issuing attestations in the Evidence Queue modal', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(supplierRepository, 'getById').mockResolvedValue(sampleSupplier)
+    vi.spyOn(supplierRepository, 'getVerificationQueue').mockResolvedValue(sampleTasks)
+    vi.spyOn(externalRegistry, 'lookupLegalEntity').mockResolvedValue({ status: 'no_match', records: [] })
+
+    renderDashboard('buyer', '/verification?tab=queue')
+    expect(await screen.findByText('Evidence Review Queue')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Issue Attestation/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/Only verifiers can issue attestations/i)).toBeVisible()
   })
 })

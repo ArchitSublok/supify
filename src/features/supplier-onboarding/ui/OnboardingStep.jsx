@@ -5,6 +5,7 @@ import { fieldGroups, stepForField } from '../model/fields.js'
 import { validateEvidence, validateValues } from '../model/validation.js'
 import { useSupplierWorkspace } from '../model/useSupplierWorkspace.js'
 import { FormField } from '../../../shared/ui/FormField'
+import { isSupabaseConfigured } from '../../../shared/api/supabaseClient'
 import { DraftStatus } from './WorkspaceLayout'
 
 export function OnboardingStep() {
@@ -96,13 +97,25 @@ export function OnboardingStep() {
           {state.attachments.length ? <ul className="space-y-2">{state.attachments.map((file) => <li key={file.id} className="break-all">{file.name} — {file.status === 'success' ? 'demo attached' : 'needs attention'}</li>)}</ul> : <p>No evidence selected. Certification evidence is optional.</p>}
           {unresolvedFiles && <p role="alert" className="text-error mt-3">Finish, retry, or remove incomplete files in Claims & Evidence before submitting.</p>}
         </section>
-        <p className="text-sm bg-brand-mint/30 p-4 rounded-xl">Submitting creates a local demo receipt. Your listing stays self-declared; no real verification queue ticket is created.</p>
+        <p className="text-sm bg-brand-mint/30 p-4 rounded-xl">
+          {isSupabaseConfigured
+            ? 'Submitting saves your supplier listing to Supabase and queues it for independent verifier review.'
+            : 'Submitting creates a local demo receipt. Your listing stays self-declared; no real verification queue ticket is created.'}
+        </p>
       </>}
     </fieldset>
     {state.submit.error && <div role="alert" className="workspace-error mt-5">{state.submit.error}</div>}
     {state.submit.receipt && <section role="status" className="mt-5 rounded-xl bg-brand-mint/40 p-5 break-words">
-      <h3 className="font-bold">Demo listing received</h3><p className="mt-2 text-sm">Receipt: {state.submit.receipt.id}</p>
-      <p className="mt-2 text-xs">{new Date(state.submit.receipt.submittedAt).toLocaleString()} · Local simulation; awaiting a future backend integration.</p>
+      <h3 className="font-bold">
+        {isSupabaseConfigured || state.submit.receipt.status === 'submitted' ? 'Listing submitted' : 'Demo listing received'}
+      </h3>
+      <p className="mt-2 text-sm">Receipt: {state.submit.receipt.id}</p>
+      <p className="mt-2 text-xs">
+        {new Date(state.submit.receipt.submittedAt).toLocaleString()} ·{' '}
+        {isSupabaseConfigured || state.submit.receipt.status === 'submitted'
+          ? 'Saved to Supabase and queued for verifier review.'
+          : 'Local simulation; awaiting a future backend integration.'}
+      </p>
     </section>}
     <div className="mt-8 border-t border-hairline pt-5 space-y-5">
       <DraftStatus />
@@ -110,7 +123,13 @@ export function OnboardingStep() {
         {index > 0 && <button type="button" className="workspace-secondary" disabled={pending} onClick={() => navigate(`/supplier/onboarding/${onboardingSteps[index - 1].key}`)}>Back</button>}
         <button type="button" className="workspace-secondary" disabled={pending || state.save.status === 'pending'} onClick={saveDraft}>Save draft</button>
         <button type="submit" className="workspace-primary sm:ml-auto" disabled={pending || (index === 3 && (unresolvedFiles || state.submit.status === 'success'))}>
-          {pending ? 'Submitting…' : index === 3 ? state.submit.status === 'success' ? 'Demo submitted' : 'Submit demo listing' : 'Save and continue →'}
+          {pending
+            ? 'Submitting…'
+            : index === 3
+              ? state.submit.status === 'success'
+                ? (isSupabaseConfigured ? 'Submitted' : 'Demo submitted')
+                : (isSupabaseConfigured ? 'Submit listing for verification' : 'Submit demo listing')
+              : 'Save and continue →'}
         </button>
       </div>
     </div>

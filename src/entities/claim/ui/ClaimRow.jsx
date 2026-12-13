@@ -54,7 +54,7 @@ export const ClaimRow = memo(function ClaimRow({ claim, isOpen = false, onToggle
   const config = stateConfig[claim.state] || stateConfig.submitted
 
   const handleInspect = () => {
-    if (onOpenEvidence) onOpenEvidence(claim)
+    if (!isOpen && onOpenEvidence) onOpenEvidence(claim)
     if (onToggle) onToggle()
   }
 

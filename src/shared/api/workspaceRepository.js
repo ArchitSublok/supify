@@ -1,3 +1,5 @@
+import { sleep } from './httpClient.js'
+
 export const DRAFT_KEY = 'supify_supplier_onboarding_draft'
 const RECEIPTS_KEY = 'supify_supplier_submission_receipts'
 const fields = ['legalName', 'tradeName', 'location', 'category', 'website', 'capacity', 'moq', 'leadTime', 'gstNumber', 'qualityProcess']
@@ -31,20 +33,11 @@ export function parseWorkspaceDraft(raw) {
     revision, attachments, receipt: receipt || null, savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : null }
 }
 
-function pause(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new DOMException('Cancelled', 'AbortError'))
-    const abort = () => { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')) }
-    const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve() }, ms)
-    signal?.addEventListener('abort', abort, { once: true })
-  })
-}
-
 export function createWorkspaceRepository({ getStorage = () => localStorage, latency = 350 } = {}) {
   const failures = new Set()
   let delay = latency
   async function request(operation, signal) {
-    await pause(delay, signal)
+    await sleep(delay, signal)
     if (failures.delete(operation)) throw new Error(`Demo ${operation} failed. Your input is still here; please retry.`)
   }
   return {
