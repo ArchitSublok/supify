@@ -51,6 +51,11 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [authModalMode, setAuthModalMode] = useState(null)
   const [selectedRole, setSelectedRole] = useState(userSession?.role || 'buyer')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authFullName, setAuthFullName] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authSubmitting, setAuthSubmitting] = useState(false)
   const toastTimer = useRef(null)
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [location.pathname])
@@ -74,7 +79,59 @@ export default function App() {
   const handleOpenSupplier = useCallback((id) => handleNavigate(`/suppliers/${id}`), [handleNavigate])
   const handleOpenVerification = useCallback((id) => handleNavigate(`/verification?supplier=${id}`), [handleNavigate])
   const handleBackToSearch = useCallback(() => handleNavigate('/search'), [handleNavigate])
-  const handleOpenAuth = useCallback((mode) => setAuthModalMode(mode), [])
+  const handleOpenAuth = useCallback((mode) => {
+    setAuthError('')
+    setAuthModalMode(mode)
+  }, [])
+
+  const handleSignOut = useCallback(async () => {
+    await userSession?.signOut?.()
+    showToast('Signed out of Supify.', 'info')
+  }, [userSession, showToast])
+
+  const handleAuthSubmit = useCallback(async (e) => {
+    e.preventDefault()
+    setAuthError('')
+
+    if (!userSession?.isSupabaseAuth) {
+      userSession?.setRole?.(selectedRole)
+      setAuthModalMode(null)
+      showToast(`Welcome back to Supify! Logged in as ${selectedRole}.`)
+      return
+    }
+
+    setAuthSubmitting(true)
+    try {
+      if (authModalMode === 'signup') {
+        const result = await userSession.signUp({
+          email: authEmail.trim(),
+          password: authPassword,
+          fullName: authFullName,
+          role: selectedRole,
+        })
+        setAuthModalMode(null)
+        setAuthPassword('')
+        if (result.needsEmailConfirmation) {
+          showToast('Account created! Confirm your email, then log in.', 'info')
+        } else {
+          showToast(`Account created! Signed in as ${roleLabels[selectedRole] || selectedRole}.`)
+        }
+      } else {
+        const result = await userSession.signIn({
+          email: authEmail.trim(),
+          password: authPassword,
+        })
+        const resolvedRole = result.profile?.role || 'buyer'
+        setAuthModalMode(null)
+        setAuthPassword('')
+        showToast(`Welcome back! Signed in as ${roleLabels[resolvedRole] || resolvedRole}.`)
+      }
+    } catch (err) {
+      setAuthError(err?.message || 'Authentication failed. Please check your credentials.')
+    } finally {
+      setAuthSubmitting(false)
+    }
+  }, [userSession, selectedRole, authModalMode, authEmail, authPassword, authFullName, showToast])
 
   const handleChangeRole = useCallback((nextRole) => {
     userSession?.setRole?.(nextRole)
@@ -83,6 +140,7 @@ export default function App() {
   }, [userSession, showToast])
 
   const activeRole = useMemo(() => userSession?.role || 'buyer', [userSession?.role])
+  const isSupabaseAuth = Boolean(userSession?.isSupabaseAuth)
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-on-background">
@@ -91,6 +149,10 @@ export default function App() {
         onNavigate={handleNavigate}
         onPrefetch={handlePrefetch}
         onOpenAuth={handleOpenAuth}
+        onSignOut={handleSignOut}
+        user={userSession?.user}
+        profile={userSession?.profile}
+        isSupabaseAuth={isSupabaseAuth}
         role={activeRole}
         roleOptions={ROLE_OPTIONS}
         onChangeRole={handleChangeRole}
@@ -135,24 +197,88 @@ export default function App() {
 
       <Modal
         isOpen={Boolean(authModalMode)}
-        onClose={() => setAuthModalMode(null)}
+        onClose={() => { setAuthModalMode(null); setAuthError('') }}
         title={authModalMode === 'login' ? 'Log In to Supify' : 'Create Supify Account'}
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            userSession?.setRole?.(selectedRole)
-            setAuthModalMode(null)
-            showToast(`Welcome back to Supify! Logged in as ${selectedRole}.`)
-          }}
-          className="flex flex-col gap-4 text-sm"
-        >
-          <FormField name="email" label="Work Email" type="email" required placeholder="procurement@enterprise.com" />
-          <FormField name="password" label="Password" type="password" required placeholder="••••••••••••" />
-          <FormField name="role" label="Login as" options={['buyer', 'supplier', 'verifier']} value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} />
-          <button type="submit" className="font-button text-button bg-primary text-on-primary py-3 rounded-xl hover:opacity-90 font-bold shadow-md mt-2">
-            {authModalMode === 'login' ? 'Log In' : 'Sign Up Free'}
+        <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4 text-sm">
+          {authError && (
+            <p role="alert" className="text-xs font-medium text-brand-coral bg-brand-coral/10 border border-brand-coral/30 rounded-lg px-3 py-2">
+              {authError}
+            </p>
+          )}
+          {isSupabaseAuth && authModalMode === 'signup' && (
+            <FormField
+              name="fullName"
+              label="Full Name"
+              type="text"
+              value={authFullName}
+              onChange={(e) => setAuthFullName(e.target.value)}
+              placeholder="Aarav Sharma"
+            />
+          )}
+          <FormField
+            name="email"
+            label="Work Email"
+            type="email"
+            required
+            value={authEmail}
+            onChange={(e) => setAuthEmail(e.target.value)}
+            placeholder="procurement@enterprise.com"
+          />
+          <FormField
+            name="password"
+            label="Password"
+            type="password"
+            required
+            value={authPassword}
+            onChange={(e) => setAuthPassword(e.target.value)}
+            placeholder="••••••••••••"
+          />
+          {(!isSupabaseAuth || authModalMode === 'signup') && (
+            <FormField
+              name="role"
+              label={authModalMode === 'signup' ? 'Account Role' : 'Login as'}
+              options={['buyer', 'supplier', 'verifier']}
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value)}
+            />
+          )}
+          <button
+            type="submit"
+            disabled={authSubmitting}
+            className="font-button text-button bg-primary text-on-primary py-3 rounded-xl hover:opacity-90 font-bold shadow-md mt-2 disabled:opacity-60"
+          >
+            {authSubmitting
+              ? 'Please wait…'
+              : authModalMode === 'login'
+                ? 'Log In'
+                : 'Sign Up Free'}
           </button>
+          <p className="text-xs text-center text-body-muted">
+            {authModalMode === 'login' ? (
+              <>
+                New to Supify?{' '}
+                <button
+                  type="button"
+                  onClick={() => { setAuthError(''); setAuthModalMode('signup') }}
+                  className="text-brand-teal font-semibold hover:underline"
+                >
+                  Create an account
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => { setAuthError(''); setAuthModalMode('login') }}
+                  className="text-brand-teal font-semibold hover:underline"
+                >
+                  Log in
+                </button>
+              </>
+            )}
+          </p>
         </form>
       </Modal>
     </div>

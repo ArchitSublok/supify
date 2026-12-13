@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { UserRoleContext } from '../../../entities/user/model/UserRoleContext'
 import { supplierRepository } from '../../../shared/api/supplierRepository'
+import { isSupabaseConfigured } from '../../../shared/api/supabaseClient'
 import { lookupLegalEntity } from '../../../shared/api/externalRegistryClient'
 import { Tabs } from '../../../shared/ui/Tabs'
 import { PageSkeleton } from '../../../shared/ui/Skeleton'
@@ -124,8 +125,26 @@ export function VerificationDashboard({ onShowToast }) {
       onShowToast?.('Only verifiers are authorized to approve suppliers.', 'error')
       return
     }
-    setApprovedState(true)
-    onShowToast?.(`Supplier verification for ${verifySupplier?.tradeName} approved and appended to immutable ledger!`)
+    if (!isSupabaseConfigured) {
+      setApprovedState(true)
+      onShowToast?.(`Supplier verification for ${verifySupplier?.tradeName} approved and appended to immutable ledger!`)
+      return
+    }
+    supplierRepository
+      .recordVerificationDecision({
+        supplierId: verifySupplier.id,
+        decision: 'supplier_approved',
+        method: 'human_audit',
+        rationale: 'Approved via Verification Dashboard',
+      })
+      .then((res) => {
+        if (res?.supplier) setVerifySupplier(res.supplier)
+        setApprovedState(true)
+        onShowToast?.(`Supplier verification for ${verifySupplier?.tradeName} approved and saved to Supabase!`)
+      })
+      .catch((err) => {
+        onShowToast?.(err?.message || 'Could not approve supplier.', 'error')
+      })
   }
 
   const handleDownloadPDF = async () => {
@@ -136,9 +155,32 @@ export function VerificationDashboard({ onShowToast }) {
   }
 
   const handleApproveTask = useCallback((taskId) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, state: 'approved' } : t)))
-    onShowToast?.(`Task ${taskId} verified and attestation issued!`)
-  }, [onShowToast])
+    if (!isSupabaseConfigured) {
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, state: 'approved' } : t)))
+      onShowToast?.(`Task ${taskId} verified and attestation issued!`)
+      return
+    }
+    const target = tasks.find((t) => t.id === taskId)
+    if (!target) return
+    supplierRepository
+      .recordVerificationDecision({
+        supplierId: target.supplierId,
+        taskId,
+        decision: 'attested',
+        method: 'document_review',
+        rationale: 'Attestation issued from Evidence Queue',
+      })
+      .then((res) => {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, state: 'approved' } : t)))
+        if (res?.supplier && verifySupplier?.id === target.supplierId) {
+          setVerifySupplier(res.supplier)
+        }
+        onShowToast?.(`Task ${taskId} verified and saved to Supabase!`)
+      })
+      .catch((err) => {
+        onShowToast?.(err?.message || 'Could not issue attestation.', 'error')
+      })
+  }, [onShowToast, tasks, verifySupplier?.id])
 
   if (activeTab === 'run' && supplierStatus === 'loading') return <PageSkeleton />
 
