@@ -10,6 +10,7 @@ import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -262,6 +263,59 @@ public class SupifyPlatform {
             }
         }
         return null;
+    }
+
+    public synchronized List<Claim> getRenewalCandidates(String supplierId, int days) {
+        List<Claim> result = new ArrayList<>();
+        LocalDateTime cutoff = LocalDateTime.now().plusDays(Math.max(0, days));
+        for (Claim claim : getClaimsForSupplier(supplierId)) {
+            Attestation latest = null;
+            for (Attestation att : attestations.values()) {
+                if (claim.getId().equals(att.getClaimId())
+                        && (latest == null || att.getVerifiedAt().isAfter(latest.getVerifiedAt()))) {
+                    latest = att;
+                }
+            }
+            if (latest == null || "REVOKED".equals(latest.getState())) {
+                continue;
+            }
+            boolean renewed = false;
+            for (Claim candidate : claims.values()) {
+                if (claim.getId().equals(candidate.getPreviousClaimId())
+                        && !"REJECTED".equals(candidate.getStatus())) {
+                    renewed = true;
+                    break;
+                }
+            }
+            if (!renewed && ("EXPIRED".equals(latest.getState())
+                    || !latest.getValidUntil().isAfter(cutoff))) {
+                result.add(claim);
+            }
+        }
+        return result;
+    }
+
+    public synchronized Claim renewClaim(String claimId, String value, String docTitle,
+                                         String docType, String filePath) throws SupifyException {
+        Claim previous = claims.get(claimId);
+        if (previous == null) {
+            throw new SupifyException("Claim not found: " + claimId);
+        }
+        if (!getRenewalCandidates(previous.getSupplierId(), 30).contains(previous)) {
+            throw new SupifyException("Claim is not expiring within 30 days or has already been renewed.");
+        }
+        if (value == null || value.trim().isEmpty()) {
+            throw new SupifyException("Updated claim value cannot be empty.");
+        }
+        if (docTitle == null || docTitle.trim().isEmpty()) {
+            throw new SupifyException("Updated proof title cannot be empty.");
+        }
+
+        Claim renewal = new Claim(nextId("CLM"), previous.getSupplierId(), previous.getClaimTypeKey(),
+                previous.getLabel(), previous.getPillar(), value.trim(), previous.getId());
+        claims.put(renewal.getId(), renewal);
+        evidences.add(new Evidence(nextId("EVD"), renewal.getId(), docTitle.trim(), docType, filePath));
+        return renewal;
     }
 
     // Loads 5 sample suppliers, claims, proof files, and a 30s demo timer

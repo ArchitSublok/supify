@@ -8,16 +8,23 @@ public class Claim {
     private final String label;
     private final String pillar;
     private final String value;
+    private final String previousClaimId;
     private String status;
 
     public Claim(String id, String supplierId, String claimTypeKey,
                  String label, String pillar, String value) {
+        this(id, supplierId, claimTypeKey, label, pillar, value, null);
+    }
+
+    public Claim(String id, String supplierId, String claimTypeKey,
+                 String label, String pillar, String value, String previousClaimId) {
         this.id = id;
         this.supplierId = supplierId;
         this.claimTypeKey = claimTypeKey;
         this.label = label;
         this.pillar = pillar;
         this.value = value;
+        this.previousClaimId = previousClaimId;
         this.status = "SUBMITTED";
     }
 
@@ -27,6 +34,7 @@ public class Claim {
     public String getLabel() { return label; }
     public String getPillar() { return pillar; }
     public String getValue() { return value; }
+    public String getPreviousClaimId() { return previousClaimId; }
     public synchronized String getStatus() { return status; }
 
     public synchronized void setStatus(String status) {
@@ -35,6 +43,7 @@ public class Claim {
 
     @Override
     public String toString() {
-        return id + " [" + pillar + "] " + label + " = " + value + " (" + status + ")";
+        String renewal = previousClaimId == null ? "" : " (renewal of " + previousClaimId + ")";
+        return id + " [" + pillar + "] " + label + " = " + value + " (" + status + ")" + renewal;
     }
 }
