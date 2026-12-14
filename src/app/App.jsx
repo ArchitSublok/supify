@@ -167,7 +167,7 @@ export default function App() {
           <Route path="/search" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
           <Route path="/solutions" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
           <Route path="/discovery" element={<SearchScreen onOpenSupplier={handleOpenSupplier} />} />
-          <Route path="/compare" element={<ComparisonScreen />} />
+          <Route path="/compare" element={<ComparisonScreen onShowToast={showToast} />} />
           <Route
             path="/suppliers/:supplierId"
             element={<SupplierProfile onBack={handleBackToSearch} onShowToast={showToast} onOpenVerification={handleOpenVerification} />}
