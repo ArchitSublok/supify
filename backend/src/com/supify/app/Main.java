@@ -131,9 +131,10 @@ public class Main {
             System.out.println("  [4] Delete a Supplier");
             System.out.println("  [5] Submit Claim + Proof Document");
             System.out.println("  [6] View Active Expiry Timers");
+            System.out.println("  [7] Renew Expiring / Expired Claim");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-6]", -1);
+            int ch = readInt(sc, "Choice [0-7]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
@@ -269,9 +270,73 @@ public class Main {
                 if (count == 0) {
                     System.out.println("  (No active attestations found.)");
                 }
+            } else if (ch == 7) {
+                if (active == null) {
+                    System.out.println("  Please add or select a supplier first.");
+                    continue;
+                }
+                renewClaim(sc, platform, active);
             } else {
                 System.out.println("  Invalid option.");
             }
+        }
+    }
+
+    private static void renewClaim(Scanner sc, SupifyPlatform platform, Supplier supplier) {
+        List<Claim> due = platform.getRenewalCandidates(supplier.getId(), 30);
+        if (due.isEmpty()) {
+            System.out.println("  No claims are expiring within 30 days or past expiry.");
+            return;
+        }
+        System.out.println("\n  Claims due for renewal:");
+        for (int i = 0; i < due.size(); i++) {
+            Claim claim = due.get(i);
+            Attestation attestation = platform.getActiveAttestationForClaim(claim.getId());
+            String expiry = attestation == null ? "expired" : "expires " + attestation.getValidUntil();
+            System.out.println("  [" + (i + 1) + "] " + claim.getId() + " | " + claim.getLabel() + " | " + expiry);
+        }
+        int selection = readInt(sc, "Select claim to renew", 1);
+        if (selection == -2) return;
+        if (selection < 1 || selection > due.size()) {
+            System.out.println("  Invalid claim number.");
+            return;
+        }
+
+        Claim previous = due.get(selection - 1);
+        String value = readLine(sc, "Updated certificate / value");
+        if (value == null) return;
+        String proofTitle = readLine(sc, "Updated proof title");
+        if (proofTitle == null) return;
+        String inputPath = readLine(sc, "Updated proof file path (ENTER to save a reference)");
+        if (inputPath == null) return;
+        inputPath = inputPath.replace("\"", "").trim();
+
+        String storedPath = "docs/" + previous.getClaimTypeKey() + "_renewal.pdf";
+        if (!inputPath.isEmpty()) {
+            File proofFile = new File(inputPath);
+            if (proofFile.exists() && proofFile.isFile()) {
+                try {
+                    File copied = FileHelper.copyProofFile(proofFile, new File("data/proofs"));
+                    storedPath = copied.getPath();
+                    System.out.println("  Copied proof file to " + storedPath);
+                } catch (IOException e) {
+                    storedPath = inputPath;
+                    System.out.println("  [WARN] Could not copy file (" + e.getMessage() + "); saved path as reference.");
+                }
+            } else {
+                storedPath = inputPath;
+                System.out.println("  Note: file not found on disk; saved path as reference.");
+            }
+        }
+
+        try {
+            Claim renewal = platform.renewClaim(previous.getId(), value, proofTitle, "PDF", storedPath);
+            logAction("Submitted renewal " + renewal.getId() + " for " + previous.getId()
+                    + " (" + supplier.getId() + ")");
+            System.out.println("  Submitted " + renewal.getId() + " as a renewal of " + previous.getId()
+                    + " with updated proof. It is waiting for verifier review.");
+        } catch (SupifyException e) {
+            System.out.println("  [ERROR] " + e.getMessage());
         }
     }
 
