@@ -14,12 +14,18 @@ public final class VerificationCheck {
 
     public VerificationCheck(String id, String claimId, VerificationMethod method,
                              String outcome, String verifierName, String note) {
+        this(id, claimId, method, outcome, verifierName, note, LocalDateTime.now());
+    }
+
+    public VerificationCheck(String id, String claimId, VerificationMethod method,
+                             String outcome, String verifierName, String note,
+                             LocalDateTime checkedAt) {
         this.id = id;
         this.claimId = claimId;
         this.method = method;
         this.outcome = outcome;
         this.verifierName = verifierName;
-        this.checkedAt = LocalDateTime.now();
+        this.checkedAt = (checkedAt != null) ? checkedAt : LocalDateTime.now();
         this.note = note;
     }
 

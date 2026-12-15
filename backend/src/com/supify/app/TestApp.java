@@ -1,5 +1,6 @@
 package com.supify.app;
 
+import com.supify.dao.DbHelper;
 import com.supify.dao.FileHelper;
 import com.supify.model.Claim;
 import com.supify.model.Supplier;
@@ -13,7 +14,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.util.List;
 
-// Runs 9 simple checks covering all core Java features
+// Runs 10 simple checks covering all core Java features + JDBC
 public class TestApp {
     private static int passed = 0;
     private static int failed = 0;
@@ -30,6 +31,7 @@ public class TestApp {
         testDaemonDecay();
         testFileHelper();
         testExceptionGuards();
+        testJdbcIntegration();
 
         System.out.println("\n=== TEST SUMMARY: " + passed + " PASSED, " + failed + " FAILED ===");
         if (failed > 0) {
@@ -233,6 +235,29 @@ public class TestApp {
 
         check("9. Checked SupifyException Guards",
                 badSupplier && missingUpdate && missingSup && blankLabel && missingClaim && blankNote);
+    }
+
+    private static void testJdbcIntegration() throws Exception {
+        if (DbHelper.isAvailable()) {
+            SupifyPlatform platform = new SupifyPlatform();
+            platform.loadFromDatabase();
+            Supplier added = platform.addSupplier("JDBC Test Corp", "Pune", "Testing", 1000, 10, "7 days");
+            platform.updateSupplier(added.getId(), "", "Mumbai", "", 2000, 0, "");
+            boolean deleted = platform.deleteSupplier(added.getId());
+            check("10. MySQL JDBC Live Round-Trip (5-table schema)",
+                    platform.isDbEnabled() && deleted);
+        } else {
+            SupifyPlatform platform = new SupifyPlatform();
+            File tempCsv = new File("data/test_jdbc_fallback.csv");
+            try {
+                String msg = platform.loadStartupDataWithJdbc(tempCsv);
+                check("10. MySQL JDBC Graceful Fallback (MySQL offline)",
+                        !platform.isDbEnabled() && platform.count() == 5
+                                && msg.contains("fallback") && !DbHelper.getLastError().isEmpty());
+            } finally {
+                tempCsv.delete();
+            }
+        }
     }
 
     private static void check(String name, boolean condition) {

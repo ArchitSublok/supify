@@ -1,5 +1,6 @@
 package com.supify.service;
 
+import com.supify.dao.DbHelper;
 import com.supify.dao.FileHelper;
 import com.supify.model.Attestation;
 import com.supify.model.Claim;
@@ -10,6 +11,7 @@ import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import java.io.File;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,6 +30,27 @@ public class SupifyPlatform {
     private final List<String> alerts = new ArrayList<>();
     private int idCounter = 100;
     private int supplierCounter = 5;
+    private boolean dbEnabled = false;
+
+    public synchronized boolean isDbEnabled() {
+        return dbEnabled;
+    }
+
+    private void syncIdCounter(String id) {
+        if (id == null) {
+            return;
+        }
+        int dash = id.lastIndexOf('-');
+        if (dash >= 0 && dash + 1 < id.length()) {
+            try {
+                int num = Integer.parseInt(id.substring(dash + 1));
+                if (num > idCounter) {
+                    idCounter = num;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
 
     public synchronized String nextId(String prefix) {
         idCounter++;
@@ -88,6 +111,13 @@ public class SupifyPlatform {
         Supplier supplier = new Supplier(
                 nextSupplierId(), name.trim(), city.trim(), category.trim(),
                 capacityPerMonth, moq, cleanLead);
+        if (dbEnabled) {
+            try {
+                DbHelper.insertSupplier(supplier);
+            } catch (SQLException e) {
+                throw new SupifyException("MySQL insert failed: " + e.getMessage(), e);
+            }
+        }
         return save(supplier);
     }
 
@@ -115,13 +145,29 @@ public class SupifyPlatform {
         if (leadTime != null && !leadTime.trim().isEmpty()) {
             s.setLeadTime(leadTime.trim());
         }
+        if (dbEnabled) {
+            try {
+                DbHelper.updateSupplier(s);
+            } catch (SQLException e) {
+                throw new SupifyException("MySQL update failed: " + e.getMessage(), e);
+            }
+        }
         return s;
     }
 
     public synchronized boolean deleteSupplier(String id) {
-        if (suppliers.remove(id) == null) {
+        if (!suppliers.containsKey(id)) {
             return false;
         }
+        if (dbEnabled) {
+            try {
+                DbHelper.deleteSupplier(id);
+            } catch (SQLException e) {
+                System.err.println("MySQL delete failed: " + e.getMessage());
+                return false;
+            }
+        }
+        suppliers.remove(id);
 
         List<String> deadClaimIds = new ArrayList<>();
         for (Claim c : claims.values()) {
@@ -153,6 +199,62 @@ public class SupifyPlatform {
             attestations.remove(attId);
         }
         return true;
+    }
+
+    // Tries MySQL JDBC first; falls back cleanly to CSV/sample data if MySQL is offline
+    public synchronized String loadStartupDataWithJdbc(File csvFile) {
+        if (DbHelper.isAvailable()) {
+            try {
+                return loadFromDatabase();
+            } catch (SQLException e) {
+                dbEnabled = false;
+                return loadStartupData(csvFile) + " (MySQL load error: " + e.getMessage() + ")";
+            }
+        }
+        dbEnabled = false;
+        return loadStartupData(csvFile) + " (MySQL offline — using CSV fallback)";
+    }
+
+    // Loads all 5 existing MySQL tables (supplier, claim, evidence, verification_check, attestation)
+    public synchronized String loadFromDatabase() throws SQLException {
+        List<Supplier> dbSuppliers = DbHelper.findAllSuppliers();
+        List<Claim> dbClaims = DbHelper.findAllClaims();
+        List<Evidence> dbEvidence = DbHelper.findAllEvidence();
+        List<VerificationCheck> dbChecks = DbHelper.findAllChecks();
+        List<Attestation> dbAttestations = DbHelper.findAllAttestations();
+
+        suppliers.clear();
+        claims.clear();
+        evidences.clear();
+        checks.clear();
+        attestations.clear();
+        alerts.clear();
+        idCounter = 100;
+        supplierCounter = 0;
+
+        for (Supplier s : dbSuppliers) {
+            save(s);
+        }
+        for (Claim c : dbClaims) {
+            claims.put(c.getId(), c);
+            syncIdCounter(c.getId());
+        }
+        for (Evidence e : dbEvidence) {
+            evidences.add(e);
+            syncIdCounter(e.getId());
+        }
+        for (VerificationCheck chk : dbChecks) {
+            checks.add(chk);
+            syncIdCounter(chk.getId());
+        }
+        for (Attestation att : dbAttestations) {
+            attestations.put(att.getId(), att);
+            syncIdCounter(att.getId());
+        }
+
+        dbEnabled = true;
+        return "Connected to MySQL (JDBC): loaded " + suppliers.size() + " suppliers, "
+                + claims.size() + " claims, " + attestations.size() + " attestations.";
     }
 
     // Loads saved CSV suppliers on startup (or seeds sample data on first run)
@@ -313,8 +415,17 @@ public class SupifyPlatform {
 
         Claim renewal = new Claim(nextId("CLM"), previous.getSupplierId(), previous.getClaimTypeKey(),
                 previous.getLabel(), previous.getPillar(), value.trim(), previous.getId());
+        Evidence evidence = new Evidence(nextId("EVD"), renewal.getId(), docTitle.trim(), docType, filePath);
+        if (dbEnabled) {
+            try {
+                DbHelper.insertClaim(renewal);
+                DbHelper.insertEvidence(evidence);
+            } catch (SQLException e) {
+                throw new SupifyException("MySQL renewal insert failed: " + e.getMessage(), e);
+            }
+        }
         claims.put(renewal.getId(), renewal);
-        evidences.add(new Evidence(nextId("EVD"), renewal.getId(), docTitle.trim(), docType, filePath));
+        evidences.add(evidence);
         return renewal;
     }
 
@@ -422,10 +533,24 @@ public class SupifyPlatform {
         }
 
         Claim claim = new Claim(nextId("CLM"), supplierId, claimTypeKey, label, pillar, value);
-        claims.put(claim.getId(), claim);
-
+        Evidence evidence = null;
         if (docTitle != null && !docTitle.trim().isEmpty()) {
-            Evidence evidence = new Evidence(nextId("EVD"), claim.getId(), docTitle, docType, filePath);
+            evidence = new Evidence(nextId("EVD"), claim.getId(), docTitle, docType, filePath);
+        }
+
+        if (dbEnabled) {
+            try {
+                DbHelper.insertClaim(claim);
+                if (evidence != null) {
+                    DbHelper.insertEvidence(evidence);
+                }
+            } catch (SQLException e) {
+                throw new SupifyException("MySQL claim insert failed: " + e.getMessage(), e);
+            }
+        }
+
+        claims.put(claim.getId(), claim);
+        if (evidence != null) {
             evidences.add(evidence);
         }
         return claim;
@@ -446,15 +571,28 @@ public class SupifyPlatform {
         String outcome = approved ? "PASS" : "FAIL";
         VerificationCheck check = new VerificationCheck(
                 nextId("CHK"), claimId, method, outcome, verifierName, note);
-        checks.add(check);
+        Attestation attestation = approved
+                ? new Attestation(nextId("ATT"), claimId, check.getId(), method, validSeconds)
+                : null;
+        String newStatus = approved ? "VERIFIED" : "REJECTED";
 
-        if (approved) {
-            Attestation attestation = new Attestation(nextId("ATT"), claimId, check.getId(), method, validSeconds);
-            attestations.put(attestation.getId(), attestation);
-            claim.setStatus("VERIFIED");
-        } else {
-            claim.setStatus("REJECTED");
+        if (dbEnabled) {
+            try {
+                DbHelper.insertCheck(check);
+                if (attestation != null) {
+                    DbHelper.insertAttestation(attestation, verifierName);
+                }
+                DbHelper.updateClaimStatus(claimId, newStatus);
+            } catch (SQLException e) {
+                throw new SupifyException("MySQL verification save failed: " + e.getMessage(), e);
+            }
         }
+
+        checks.add(check);
+        if (attestation != null) {
+            attestations.put(attestation.getId(), attestation);
+        }
+        claim.setStatus(newStatus);
 
         recalculateTrust(claim.getSupplierId());
         return check;
@@ -512,6 +650,13 @@ public class SupifyPlatform {
 
         supplier.setTrustBand(band);
         supplier.setTrustScore(avgScore);
+        if (dbEnabled) {
+            try {
+                DbHelper.updateSupplierTrust(supplier);
+            } catch (SQLException e) {
+                System.err.println("MySQL trust update failed: " + e.getMessage());
+            }
+        }
     }
 
     // Expires overdue badges, updates claim status, recalculates trust, and saves alerts
@@ -521,6 +666,14 @@ public class SupifyPlatform {
                 Claim claim = claims.get(att.getClaimId());
                 if (claim != null) {
                     claim.setStatus("EXPIRED");
+                    if (dbEnabled) {
+                        try {
+                            DbHelper.updateAttestationState(att.getId(), "EXPIRED");
+                            DbHelper.updateClaimStatus(claim.getId(), "EXPIRED");
+                        } catch (SQLException e) {
+                            System.err.println("MySQL expiry update failed: " + e.getMessage());
+                        }
+                    }
                     recalculateTrust(claim.getSupplierId());
                     alerts.add("Attestation " + att.getId() + " expired for '"
                             + claim.getLabel() + "' (" + claim.getSupplierId() + ")");

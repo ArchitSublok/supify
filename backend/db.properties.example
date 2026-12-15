@@ -1,0 +1,6 @@
+# Copy this file to db.properties and set your local MySQL password.
+# Environment variables SUPIFY_DB_URL, SUPIFY_DB_USER, SUPIFY_DB_PASSWORD override these values.
+
+db.url=jdbc:mysql://localhost:3306/supify?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=root
+db.password=

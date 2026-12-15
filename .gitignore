@@ -15,6 +15,7 @@ out/
 build/
 backend/bin/
 backend/data/
+backend/db.properties
 .idea/
 *.iml
 
