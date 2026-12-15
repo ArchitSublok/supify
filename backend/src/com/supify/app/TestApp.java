@@ -252,8 +252,7 @@ public class TestApp {
             try {
                 String msg = platform.loadStartupDataWithJdbc(tempCsv);
                 check("10. MySQL JDBC Graceful Fallback (MySQL offline)",
-                        !platform.isDbEnabled() && platform.count() == 5
-                                && msg.contains("fallback") && !DbHelper.getLastError().isEmpty());
+                        !platform.isDbEnabled() && platform.count() == 5 && msg.contains("fallback"));
             } finally {
                 tempCsv.delete();
             }

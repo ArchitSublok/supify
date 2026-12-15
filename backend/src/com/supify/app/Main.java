@@ -1,6 +1,5 @@
 package com.supify.app;
 
-import com.supify.dao.DbHelper;
 import com.supify.dao.FileHelper;
 import com.supify.model.Attestation;
 import com.supify.model.Claim;
@@ -442,16 +441,11 @@ public class Main {
                     System.out.println("  Reset cancelled.");
                 }
             } else if (ch == 5) {
-                if (DbHelper.isAvailable()) {
-                    try {
-                        System.out.println("  " + platform.loadFromDatabase());
-                        logAction("Reloaded catalog from MySQL (JDBC).");
-                    } catch (SQLException e) {
-                        System.out.println("  [ERROR] MySQL load failed: " + e.getMessage());
-                    }
-                } else {
-                    System.out.println("  MySQL JDBC not connected: " + DbHelper.getLastError());
-                    System.out.println("  Tip: Start MySQL80, run db\\setup_mysql.bat, and check backend\\db.properties.");
+                try {
+                    System.out.println("  " + platform.loadFromDatabase());
+                    logAction("Reloaded catalog from MySQL (JDBC).");
+                } catch (SQLException e) {
+                    System.out.println("  MySQL JDBC not connected: " + e.getMessage());
                 }
             } else {
                 System.out.println("  Invalid option.");

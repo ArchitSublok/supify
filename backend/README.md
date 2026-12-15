@@ -44,7 +44,6 @@ backend/
 ├── bin/                          # Compiled .class files (gitignored)
 ├── data/                         # Persistent suppliers.csv, proofs/, and audit.log (gitignored)
 ├── lib/                          # MySQL Connector/J JAR (gitignored)
-├── db.properties.example         # Copy to db.properties for local MySQL credentials
 ├── run.bat                       # Compile & run Main
 ├── test.bat                      # Compile & run TestApp
 └── README.md
