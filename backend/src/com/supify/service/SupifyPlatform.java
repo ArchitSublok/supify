@@ -12,6 +12,7 @@ import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import java.io.File;
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -170,31 +171,26 @@ public class SupifyPlatform {
         if (s == null) {
             throw new SupifyException("Supplier not found: " + id);
         }
-        if (name != null && !name.trim().isEmpty()) {
-            s.setName(name.trim());
-        }
-        if (city != null && !city.trim().isEmpty()) {
-            s.setCity(city.trim());
-        }
-        if (category != null && !category.trim().isEmpty()) {
-            s.setCategory(category.trim());
-        }
-        if (capacityPerMonth > 0) {
-            s.setCapacityPerMonth(capacityPerMonth);
-        }
-        if (moq > 0) {
-            s.setMoq(moq);
-        }
-        if (leadTime != null && !leadTime.trim().isEmpty()) {
-            s.setLeadTime(leadTime.trim());
-        }
+        String newName = (name != null && !name.trim().isEmpty()) ? name.trim() : s.getName();
+        String newCity = (city != null && !city.trim().isEmpty()) ? city.trim() : s.getCity();
+        String newCat = (category != null && !category.trim().isEmpty()) ? category.trim() : s.getCategory();
+        int newCap = (capacityPerMonth > 0) ? capacityPerMonth : s.getCapacityPerMonth();
+        int newMoq = (moq > 0) ? moq : s.getMoq();
+        String newLead = (leadTime != null && !leadTime.trim().isEmpty()) ? leadTime.trim() : s.getLeadTime();
+
         if (dbEnabled) {
             try {
-                DbHelper.updateSupplier(s);
+                DbHelper.updateSupplier(new Supplier(id, newName, newCity, newCat, newCap, newMoq, newLead));
             } catch (SQLException e) {
                 throw new SupifyException("MySQL update failed: " + e.getMessage(), e);
             }
         }
+        s.setName(newName);
+        s.setCity(newCity);
+        s.setCategory(newCat);
+        s.setCapacityPerMonth(newCap);
+        s.setMoq(newMoq);
+        s.setLeadTime(newLead);
         return s;
     }
 
@@ -244,27 +240,30 @@ public class SupifyPlatform {
         return true;
     }
 
-    // Tries MySQL JDBC first; falls back cleanly to CSV/sample data if MySQL is offline
+    // Tries MySQL JDBC first; falls back cleanly to CSV/sample data if MySQL is unreachable
     public synchronized String loadStartupDataWithJdbc(File csvFile) {
-        if (DbHelper.isAvailable()) {
-            try {
-                return loadFromDatabase();
-            } catch (SQLException e) {
-                dbEnabled = false;
-                return loadStartupData(csvFile) + " (MySQL load error: " + e.getMessage() + ")";
-            }
+        try {
+            return loadFromDatabase();
+        } catch (SQLException e) {
+            dbEnabled = false;
+            return loadStartupData(csvFile) + " (MySQL offline — using CSV fallback)";
         }
-        dbEnabled = false;
-        return loadStartupData(csvFile) + " (MySQL offline — using CSV fallback)";
     }
 
-    // Loads all 5 existing MySQL tables (supplier, claim, evidence, verification_check, attestation)
+    // Loads all 5 existing MySQL tables using a single connection
     public synchronized String loadFromDatabase() throws SQLException {
-        List<Supplier> dbSuppliers = DbHelper.findAllSuppliers();
-        List<Claim> dbClaims = DbHelper.findAllClaims();
-        List<Evidence> dbEvidence = DbHelper.findAllEvidence();
-        List<VerificationCheck> dbChecks = DbHelper.findAllChecks();
-        List<Attestation> dbAttestations = DbHelper.findAllAttestations();
+        List<Supplier> dbSuppliers;
+        List<Claim> dbClaims;
+        List<Evidence> dbEvidence;
+        List<VerificationCheck> dbChecks;
+        List<Attestation> dbAttestations;
+        try (Connection conn = DbHelper.getConnection()) {
+            dbSuppliers = DbHelper.findAllSuppliers(conn);
+            dbClaims = DbHelper.findAllClaims(conn);
+            dbEvidence = DbHelper.findAllEvidence(conn);
+            dbChecks = DbHelper.findAllChecks(conn);
+            dbAttestations = DbHelper.findAllAttestations(conn);
+        }
 
         suppliers.clear();
         claims.clear();
@@ -343,6 +342,7 @@ public class SupifyPlatform {
 
     // Resets memory and CSV back to the 5 default sample suppliers
     public synchronized void resetToSampleData(File csvFile) {
+        dbEnabled = false;
         suppliers.clear();
         claims.clear();
         evidences.clear();
@@ -461,8 +461,7 @@ public class SupifyPlatform {
         Evidence evidence = new Evidence(nextId("EVD"), renewal.getId(), docTitle.trim(), docType, filePath);
         if (dbEnabled) {
             try {
-                DbHelper.insertClaim(renewal);
-                DbHelper.insertEvidence(evidence);
+                DbHelper.saveClaimWithEvidence(renewal, evidence);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL renewal insert failed: " + e.getMessage(), e);
             }
@@ -583,10 +582,7 @@ public class SupifyPlatform {
 
         if (dbEnabled) {
             try {
-                DbHelper.insertClaim(claim);
-                if (evidence != null) {
-                    DbHelper.insertEvidence(evidence);
-                }
+                DbHelper.saveClaimWithEvidence(claim, evidence);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL claim insert failed: " + e.getMessage(), e);
             }
@@ -621,11 +617,7 @@ public class SupifyPlatform {
 
         if (dbEnabled) {
             try {
-                DbHelper.insertCheck(check);
-                if (attestation != null) {
-                    DbHelper.insertAttestation(attestation, verifierName);
-                }
-                DbHelper.updateClaimStatus(claimId, newStatus);
+                DbHelper.saveVerification(check, attestation, verifierName, newStatus);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL verification save failed: " + e.getMessage(), e);
             }
@@ -711,8 +703,7 @@ public class SupifyPlatform {
                     claim.setStatus("EXPIRED");
                     if (dbEnabled) {
                         try {
-                            DbHelper.updateAttestationState(att.getId(), "EXPIRED");
-                            DbHelper.updateClaimStatus(claim.getId(), "EXPIRED");
+                            DbHelper.expireAttestation(att.getId(), claim.getId());
                         } catch (SQLException e) {
                             System.err.println("MySQL expiry update failed: " + e.getMessage());
                         }

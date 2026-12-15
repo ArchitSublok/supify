@@ -1,6 +1,5 @@
 package com.supify.app;
 
-import com.supify.dao.DbHelper;
 import com.supify.dao.FileHelper;
 import com.supify.model.Claim;
 import com.supify.model.Supplier;
@@ -240,24 +239,23 @@ public class TestApp {
     }
 
     private static void testJdbcIntegration() throws Exception {
-        if (DbHelper.isAvailable()) {
-            SupifyPlatform platform = new SupifyPlatform();
-            platform.loadFromDatabase();
-            Supplier added = platform.addSupplier("JDBC Test Corp", "Pune", "Testing", 1000, 10, "7 days");
-            platform.updateSupplier(added.getId(), "", "Mumbai", "", 2000, 0, "");
-            boolean deleted = platform.deleteSupplier(added.getId());
-            check("10. MySQL JDBC Live Round-Trip (5-table schema)",
-                    platform.isDbEnabled() && deleted);
-        } else {
-            SupifyPlatform platform = new SupifyPlatform();
-            File tempCsv = new File("data/test_jdbc_fallback.csv");
-            try {
-                String msg = platform.loadStartupDataWithJdbc(tempCsv);
+        SupifyPlatform platform = new SupifyPlatform();
+        File tempCsv = new File("data/test_jdbc_fallback.csv");
+        try {
+            String msg = platform.loadStartupDataWithJdbc(tempCsv);
+            if (platform.isDbEnabled()) {
+                Supplier added = platform.addSupplier("JDBC Test Corp", "Pune", "Testing", 1000, 10, "7 days");
+                platform.updateSupplier(added.getId(), "", "Mumbai", "", 2000, 0, "");
+                Claim c = platform.submitClaim(added.getId(), "gst", "GST", "IDENTITY", "27TEST", "GST PDF", "PDF", "gst.pdf");
+                platform.verifyClaim(c.getId(), "Verifier", VerificationMethod.DOCUMENT_REVIEW, true, "OK", 60);
+                boolean deleted = platform.deleteSupplier(added.getId());
+                check("10. MySQL JDBC Live Round-Trip (5-table schema)", deleted);
+            } else {
                 check("10. MySQL JDBC Graceful Fallback (MySQL offline)",
-                        !platform.isDbEnabled() && platform.count() == 5 && msg.contains("fallback"));
-            } finally {
-                tempCsv.delete();
+                        platform.count() == 5 && msg.contains("fallback"));
             }
+        } finally {
+            tempCsv.delete();
         }
     }
 

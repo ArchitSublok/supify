@@ -121,6 +121,10 @@ public class Main {
                 if (password == null) return null;
                 int r = readInt(sc, "Role [1=Buyer, 2=Supplier]", 1);
                 if (r == -2) return null;
+                if (r != 1 && r != 2) {
+                    System.out.println("  Invalid role.");
+                    continue;
+                }
                 String role = (r == 2) ? "SUPPLIER" : "BUYER";
                 try {
                     User user = platform.register(name, email, password, role);
