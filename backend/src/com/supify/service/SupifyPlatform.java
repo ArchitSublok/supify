@@ -57,8 +57,9 @@ public class SupifyPlatform {
         if (name == null || name.trim().isEmpty()) {
             throw new SupifyException("Name cannot be empty.");
         }
-        if (email == null || !email.trim().contains("@")) {
-            throw new SupifyException("Enter a valid email address.");
+        String key = (email == null) ? "" : email.trim().toLowerCase();
+        if (!key.endsWith("@gmail.com") || key.length() <= "@gmail.com".length()) {
+            throw new SupifyException("Email must be a valid @gmail.com address.");
         }
         if (password == null || password.trim().isEmpty()) {
             throw new SupifyException("Password cannot be empty.");
@@ -67,7 +68,6 @@ public class SupifyPlatform {
         if (!"BUYER".equals(r) && !"SUPPLIER".equals(r)) {
             throw new SupifyException("New accounts can only be BUYER or SUPPLIER.");
         }
-        String key = email.trim().toLowerCase();
         if (users.containsKey(key)) {
             throw new SupifyException("Account already exists: " + key);
         }

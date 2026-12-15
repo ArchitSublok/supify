@@ -272,12 +272,14 @@ public class TestApp {
             boolean rejectedUnknown = false;
             boolean rejectedDuplicate = false;
             boolean rejectedVerifierSignup = false;
+            boolean rejectedNonGmail = false;
             try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
             try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
 
             User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
             try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
             try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
+            try { platform.register("Bob", "bob@yahoo.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedNonGmail = true; }
 
             SupifyPlatform restarted = new SupifyPlatform();
             restarted.loadUsers(tempUsers);
@@ -290,7 +292,7 @@ public class TestApp {
                             && "Vishal".equals(relogged.getName())
                             && created.getEmail().equals(relogged.getEmail())
                             && rejectedWrongPass && rejectedUnknown
-                            && rejectedDuplicate && rejectedVerifierSignup);
+                            && rejectedDuplicate && rejectedVerifierSignup && rejectedNonGmail);
         } finally {
             tempUsers.delete();
         }
