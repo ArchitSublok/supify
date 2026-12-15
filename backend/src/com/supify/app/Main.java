@@ -5,6 +5,7 @@ import com.supify.model.Attestation;
 import com.supify.model.Claim;
 import com.supify.model.Evidence;
 import com.supify.model.Supplier;
+import com.supify.model.TrustBand;
 import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
@@ -16,7 +17,9 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 // Main entry point and user-friendly console menus for Supify
 public class Main {
@@ -149,9 +152,10 @@ public class Main {
             System.out.println("  [2] Search & Sort Suppliers");
             System.out.println("  [3] Inspect Supplier & Claims");
             System.out.println("  [4] Compare Two Suppliers");
+            System.out.println("  [5] Trust & Catalog Summary");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-4]", -1);
+            int ch = readInt(sc, "Choice [0-5]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
@@ -178,10 +182,28 @@ public class Main {
                 System.out.println("  Cap: " + a.getCapacityPerMonth() + "/mo | MOQ: " + a.getMoq() + " | Lead: " + a.getLeadTime());
                 System.out.println("  " + b);
                 System.out.println("  Cap: " + b.getCapacityPerMonth() + "/mo | MOQ: " + b.getMoq() + " | Lead: " + b.getLeadTime());
+            } else if (ch == 5) {
+                printCatalogSummary(platform);
             } else {
                 System.out.println("  Invalid option.");
             }
         }
+    }
+
+    private static void printCatalogSummary(SupifyPlatform platform) {
+        System.out.println("\n--- Trust & Catalog Summary ---");
+        System.out.println("  Total Suppliers : " + platform.count());
+        System.out.println("  Pending Claims  : " + platform.getPendingClaims().size());
+
+        Map<TrustBand, Integer> bandCounts = platform.getTrustBandCounts();
+        System.out.println("  Suppliers by Trust Band:");
+        for (TrustBand band : TrustBand.values()) {
+            System.out.println("    - " + band + ": " + bandCounts.get(band));
+        }
+
+        Set<String> cities = platform.getAllCities();
+        System.out.println("  Unique Cities (" + cities.size() + "): " + cities);
+        System.out.println("  Categories    (" + platform.getAllCategories().size() + "): " + platform.getAllCategories());
     }
 
     private static void supplierMenu(Scanner sc, SupifyPlatform platform) {

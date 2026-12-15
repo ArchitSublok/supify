@@ -13,6 +13,8 @@ import com.supify.service.SupifyPlatform;
 import java.io.File;
 import java.io.FileWriter;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 // Runs 10 simple checks covering all core Java features + JDBC
 public class TestApp {
@@ -34,6 +36,7 @@ public class TestApp {
         testJdbcIntegration();
         testRoleLogin();
         testVerifierQueueFilters();
+        testCatalogSummary();
 
         System.out.println("\n=== TEST SUMMARY: " + passed + " PASSED, " + failed + " FAILED ===");
         if (failed > 0) {
@@ -324,6 +327,24 @@ public class TestApp {
                         && renewalsOnly.size() == 1 && renewalsOnly.get(0).equals(renewal)
                         && combined.size() == 1 && combined.get(0).equals(renewal)
                         && emptyMatch.isEmpty());
+    }
+
+    private static void testCatalogSummary() throws Exception {
+        SupifyPlatform platform = new SupifyPlatform();
+        platform.loadSampleData();
+        platform.addSupplier("Pune Extra Co", "Pune", "Fasteners", 5000, 50, "10 days");
+
+        Map<TrustBand, Integer> bandCounts = platform.getTrustBandCounts();
+        Set<String> cities = platform.getAllCities();
+
+        check("13. Trust Summary (EnumMap) & Unique Cities (HashSet)",
+                bandCounts.get(TrustBand.AUDITED) == 2
+                        && bandCounts.get(TrustBand.VERIFIED) == 1
+                        && bandCounts.get(TrustBand.BASIC) == 1
+                        && bandCounts.get(TrustBand.UNVERIFIED) == 2
+                        && platform.count() == 6
+                        && cities.size() == 5
+                        && cities.contains("Pune"));
     }
 
     private static void check(String name, boolean condition) {

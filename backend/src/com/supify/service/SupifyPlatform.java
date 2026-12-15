@@ -18,9 +18,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // Shared platform holding suppliers, 4-layer verification records, search, and trust rules
 public class SupifyPlatform {
@@ -577,6 +580,28 @@ public class SupifyPlatform {
         }
         Collections.sort(categories);
         return categories;
+    }
+
+    // Counts suppliers in each TrustBand using EnumMap
+    public synchronized Map<TrustBand, Integer> getTrustBandCounts() {
+        Map<TrustBand, Integer> counts = new EnumMap<>(TrustBand.class);
+        for (TrustBand band : TrustBand.values()) {
+            counts.put(band, 0);
+        }
+        for (Supplier s : suppliers.values()) {
+            TrustBand band = s.getTrustBand();
+            counts.put(band, counts.get(band) + 1);
+        }
+        return counts;
+    }
+
+    // Collects unique supplier cities using HashSet (automatically avoids duplicates)
+    public synchronized Set<String> getAllCities() {
+        Set<String> cities = new HashSet<>();
+        for (Supplier s : suppliers.values()) {
+            cities.add(s.getCity());
+        }
+        return cities;
     }
 
     private Comparator<Supplier> getComparator(String sortBy) {
