@@ -31,6 +31,7 @@ public class SupifyPlatform {
     private final Map<String, Attestation> attestations = new HashMap<>();
     private final List<String> alerts = new ArrayList<>();
     private final Map<String, User> users = new HashMap<>();
+    private File usersFile;
     private int idCounter = 100;
     private int supplierCounter = 5;
     private boolean dbEnabled = false;
@@ -40,6 +41,16 @@ public class SupifyPlatform {
         users.put("buyer@gmail.com", new User("testbuyer", "buyer@gmail.com", "buyer1234", "BUYER"));
         users.put("supplier@gmail.com", new User("testsupplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
         users.put("verifier@gmail.com", new User("testverifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
+    }
+
+    public synchronized void loadUsers(File file) {
+        this.usersFile = file;
+        try {
+            for (User u : FileHelper.loadUsers(file)) {
+                users.put(u.getEmail().toLowerCase(), u);
+            }
+        } catch (IOException ignored) {
+        }
     }
 
     public synchronized User register(String name, String email, String password, String role) throws SupifyException {
@@ -62,6 +73,14 @@ public class SupifyPlatform {
         }
         User user = new User(name.trim(), key, password, r);
         users.put(key, user);
+        if (usersFile != null) {
+            try {
+                FileHelper.saveUsers(usersFile, users.values());
+            } catch (IOException e) {
+                users.remove(key);
+                throw new SupifyException("Could not save user: " + e.getMessage(), e);
+            }
+        }
         return user;
     }
 

@@ -21,10 +21,12 @@ import java.util.Scanner;
 // Main entry point and user-friendly console menus for Supify
 public class Main {
     private static final File CSV_FILE = new File("data/suppliers.csv");
+    private static final File USERS_FILE = new File("data/users.csv");
     private static final File LOG_FILE = new File("data/audit.log");
 
     public static void main(String[] args) {
         SupifyPlatform platform = new SupifyPlatform();
+        platform.loadUsers(USERS_FILE);
         System.out.println("\n" + platform.loadStartupDataWithJdbc(CSV_FILE));
 
         ExpiryThread monitor = new ExpiryThread(platform);

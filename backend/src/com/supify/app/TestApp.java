@@ -260,31 +260,40 @@ public class TestApp {
     }
 
     private static void testRoleLogin() throws Exception {
-        SupifyPlatform platform = new SupifyPlatform();
-        User buyer = platform.login("BUYER@gmail.com", "buyer1234");
-        User supplier = platform.login("supplier@gmail.com", "supplier1234");
-        User verifier = platform.login("verifier@gmail.com", "verifier1234");
+        File tempUsers = new File("data/test_users.csv");
+        try {
+            SupifyPlatform platform = new SupifyPlatform();
+            platform.loadUsers(tempUsers);
+            User buyer = platform.login("BUYER@gmail.com", "buyer1234");
+            User supplier = platform.login("supplier@gmail.com", "supplier1234");
+            User verifier = platform.login("verifier@gmail.com", "verifier1234");
 
-        boolean rejectedWrongPass = false;
-        boolean rejectedUnknown = false;
-        boolean rejectedDuplicate = false;
-        boolean rejectedVerifierSignup = false;
-        try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
-        try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
+            boolean rejectedWrongPass = false;
+            boolean rejectedUnknown = false;
+            boolean rejectedDuplicate = false;
+            boolean rejectedVerifierSignup = false;
+            try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
+            try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
 
-        User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
-        User relogged = platform.login("newbuyer@gmail.com", "pass1234");
-        try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
-        try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
+            User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
+            try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
+            try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
 
-        check("11. Email/Password Login, Create Account & Roles",
-                "BUYER".equals(buyer.getRole())
-                        && "SUPPLIER".equals(supplier.getRole())
-                        && "VERIFIER".equals(verifier.getRole())
-                        && "Vishal".equals(relogged.getName())
-                        && created.getEmail().equals(relogged.getEmail())
-                        && rejectedWrongPass && rejectedUnknown
-                        && rejectedDuplicate && rejectedVerifierSignup);
+            SupifyPlatform restarted = new SupifyPlatform();
+            restarted.loadUsers(tempUsers);
+            User relogged = restarted.login("newbuyer@gmail.com", "pass1234");
+
+            check("11. Email/Password Login, Create Account & Restart Persistence",
+                    "BUYER".equals(buyer.getRole())
+                            && "SUPPLIER".equals(supplier.getRole())
+                            && "VERIFIER".equals(verifier.getRole())
+                            && "Vishal".equals(relogged.getName())
+                            && created.getEmail().equals(relogged.getEmail())
+                            && rejectedWrongPass && rejectedUnknown
+                            && rejectedDuplicate && rejectedVerifierSignup);
+        } finally {
+            tempUsers.delete();
+        }
     }
 
     private static void check(String name, boolean condition) {
