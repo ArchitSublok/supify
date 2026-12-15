@@ -90,10 +90,6 @@ public class Main {
     private static User loginPrompt(Scanner sc, SupifyPlatform platform) {
         while (true) {
             printHeader("SUPIFY LOGIN");
-            System.out.println("  Demo accounts:");
-            System.out.println("    Buyer    : buyer@supify.com    / buyer123");
-            System.out.println("    Supplier : supplier@supify.com / supplier123");
-            System.out.println("    Verifier : verifier@supify.com / verifier123");
             System.out.println("  (Enter 0 as email to exit)");
             String email = readLine(sc, "Email");
             if (email == null || "0".equals(email)) {
