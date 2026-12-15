@@ -400,6 +400,17 @@ public class SupifyPlatform {
         return (a, b) -> Double.compare(b.getTrustScore(), a.getTrustScore());
     }
 
+    public synchronized Claim findDuplicateClaim(String supplierId, String claimTypeKey, String value) {
+        for (Claim claim : claims.values()) {
+            if (supplierId.equals(claim.getSupplierId())
+                    && claimTypeKey.equalsIgnoreCase(claim.getClaimTypeKey())
+                    && value.trim().equalsIgnoreCase(claim.getValue().trim())) {
+                return claim;
+            }
+        }
+        return null;
+    }
+
     // Supplier action: creates a SUBMITTED claim and optional evidence (no attestation)
     public synchronized Claim submitClaim(String supplierId, String claimTypeKey, String label, String pillar,
                                           String value, String docTitle, String docType, String filePath) throws SupifyException {
