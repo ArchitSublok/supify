@@ -45,8 +45,7 @@ public class Main {
 
                 showAlerts(platform);
                 String role = currentUser.getRole();
-                printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ") ["
-                        + (platform.isDbEnabled() ? "MySQL JDBC" : "CSV Mode") + "]");
+                printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ")");
                 if ("BUYER".equals(role)) {
                     System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
                 } else if ("SUPPLIER".equals(role)) {
