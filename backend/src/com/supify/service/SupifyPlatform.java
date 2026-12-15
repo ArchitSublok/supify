@@ -36,12 +36,15 @@ public class SupifyPlatform {
 
     public SupifyPlatform() {
         // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
-        users.put("buyer@gmail.com", new User("buyer@gmail.com", "buyer1234", "BUYER"));
-        users.put("supplier@gmail.com", new User("supplier@gmail.com", "supplier1234", "SUPPLIER"));
-        users.put("verifier@gmail.com", new User("verifier@gmail.com", "verifier1234", "VERIFIER"));
+        users.put("buyer@gmail.com", new User("Buyer", "buyer@gmail.com", "buyer1234", "BUYER"));
+        users.put("supplier@gmail.com", new User("Supplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
+        users.put("verifier@gmail.com", new User("Verifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
     }
 
-    public synchronized User register(String email, String password, String role) throws SupifyException {
+    public synchronized User register(String name, String email, String password, String role) throws SupifyException {
+        if (name == null || name.trim().isEmpty()) {
+            throw new SupifyException("Name cannot be empty.");
+        }
         if (email == null || !email.trim().contains("@")) {
             throw new SupifyException("Enter a valid email address.");
         }
@@ -56,7 +59,7 @@ public class SupifyPlatform {
         if (users.containsKey(key)) {
             throw new SupifyException("Account already exists: " + key);
         }
-        User user = new User(key, password, r);
+        User user = new User(name.trim(), key, password, r);
         users.put(key, user);
         return user;
     }

@@ -274,15 +274,16 @@ public class TestApp {
         try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
         try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
 
-        User created = platform.register("newbuyer@gmail.com", "pass1234", "BUYER");
+        User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
         User relogged = platform.login("newbuyer@gmail.com", "pass1234");
-        try { platform.register("newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
-        try { platform.register("fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
+        try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
+        try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
 
         check("11. Email/Password Login, Create Account & Roles",
                 "BUYER".equals(buyer.getRole())
                         && "SUPPLIER".equals(supplier.getRole())
                         && "VERIFIER".equals(verifier.getRole())
+                        && "Vishal".equals(relogged.getName())
                         && created.getEmail().equals(relogged.getEmail())
                         && rejectedWrongPass && rejectedUnknown
                         && rejectedDuplicate && rejectedVerifierSignup);

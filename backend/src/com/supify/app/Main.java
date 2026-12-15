@@ -45,7 +45,7 @@ public class Main {
 
                 showAlerts(platform);
                 String role = currentUser.getRole();
-                printHeader("SUPIFY :: " + role + " (" + currentUser.getEmail() + ") ["
+                printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ") ["
                         + (platform.isDbEnabled() ? "MySQL JDBC" : "CSV Mode") + "]");
                 if ("BUYER".equals(role)) {
                     System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
@@ -105,12 +105,14 @@ public class Main {
                 if (password == null) return null;
                 try {
                     User user = platform.login(email, password);
-                    System.out.println("  Welcome, " + user.getEmail() + " (" + user.getRole() + ")");
+                    System.out.println("  Welcome, " + user.getName() + " (" + user.getRole() + ")");
                     return user;
                 } catch (SupifyException e) {
                     System.out.println("  [ERROR] " + e.getMessage());
                 }
             } else if (ch == 2) {
+                String name = readLine(sc, "Name");
+                if (name == null) return null;
                 String email = readLine(sc, "Email");
                 if (email == null) return null;
                 String password = readLine(sc, "Password");
@@ -119,8 +121,8 @@ public class Main {
                 if (r == -2) return null;
                 String role = (r == 2) ? "SUPPLIER" : "BUYER";
                 try {
-                    User user = platform.register(email, password, role);
-                    System.out.println("  Account created! Logged in as " + user.getEmail() + " (" + user.getRole() + ")");
+                    User user = platform.register(name, email, password, role);
+                    System.out.println("  Welcome, " + user.getName() + " (" + user.getRole() + ")");
                     return user;
                 } catch (SupifyException e) {
                     System.out.println("  [ERROR] " + e.getMessage());
