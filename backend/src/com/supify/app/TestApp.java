@@ -13,7 +13,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.util.List;
 
-// Runs 8 simple checks covering all core Java features
+// Runs 9 simple checks covering all core Java features
 public class TestApp {
     private static int passed = 0;
     private static int failed = 0;
@@ -25,6 +25,7 @@ public class TestApp {
         testSearchAndSort();
         testFourLayerSpine();
         testClaimRenewal();
+        testDuplicateClaimCheck();
         testTrustCapping();
         testDaemonDecay();
         testFileHelper();
@@ -113,7 +114,7 @@ public class TestApp {
         Claim bad = platform.submitClaim("SUP-T2", "bad", "Fake", "LEGAL", "NONE", "Doc", "PDF", "bad.pdf");
         platform.verifyClaim(bad.getId(), "Verifier", VerificationMethod.DOCUMENT_REVIEW, false, "Mismatch", 86400);
 
-        check("5. Trust Band Capping & Rejection",
+        check("6. Trust Band Capping & Rejection",
                 cappedNoIdentity && cappedNoLegal && "REJECTED".equals(bad.getStatus())
                         && platform.getActiveAttestationForClaim(bad.getId()) == null);
     }
@@ -141,6 +142,19 @@ public class TestApp {
                         && platform.getClaimsForSupplier("SUP-R1").size() == 2);
     }
 
+    private static void testDuplicateClaimCheck() throws Exception {
+        SupifyPlatform platform = new SupifyPlatform();
+        platform.save(new Supplier("SUP-D1", "Delta Parts", "Pune", "Parts", 1000, 10, "5 days"));
+        platform.save(new Supplier("SUP-D2", "Echo Parts", "Pune", "Parts", 1000, 10, "5 days"));
+        Claim original = platform.submitClaim("SUP-D1", "gst", "GST", "IDENTITY",
+                "GST-123", "GST Proof", "PDF", "gst.pdf");
+
+        check("5. Duplicate Claim Check",
+                platform.findDuplicateClaim("SUP-D1", "GST", " gst-123 ") == original
+                        && platform.findDuplicateClaim("SUP-D1", "GST", "GST-456") == null
+                        && platform.findDuplicateClaim("SUP-D2", "GST", "GST-123") == null);
+    }
+
     private static void testDaemonDecay() throws Exception {
         SupifyPlatform platform = new SupifyPlatform();
         Supplier sup = new Supplier("SUP-T3", "Gamma Textiles", "Surat", "Textiles", 20000, 200, "10 days");
@@ -155,7 +169,7 @@ public class TestApp {
         Thread.sleep(1500);
         monitor.stopMonitor();
 
-        check("6. Daemon Auto-Decay & Alert",
+        check("7. Daemon Auto-Decay & Alert",
                 isDaemon && "EXPIRED".equals(c.getStatus())
                         && platform.getActiveAttestationForClaim(c.getId()) == null
                         && sup.getTrustBand() == TrustBand.UNVERIFIED
@@ -185,7 +199,7 @@ public class TestApp {
             }
             File saved = FileHelper.copyProofFile(srcProof, proofDir);
 
-            check("7. CSV Export/Import, Proof Copy & Audit Log (File I/O)",
+            check("8. CSV Export/Import, Proof Copy & Audit Log (File I/O)",
                     imported.size() == 5 && lines.size() == 1
                             && lines.get(0).contains("test audit entry")
                             && saved.exists() && saved.length() == srcProof.length());
@@ -217,7 +231,7 @@ public class TestApp {
         try { platform.verifyClaim("NONE", "Ver", VerificationMethod.DOCUMENT_REVIEW, true, "ok", 60); } catch (SupifyException e) { missingClaim = true; }
         try { platform.verifyClaim(pending.getId(), "Ver", VerificationMethod.DOCUMENT_REVIEW, true, "  ", 60); } catch (SupifyException e) { blankNote = true; }
 
-        check("8. Checked SupifyException Guards",
+        check("9. Checked SupifyException Guards",
                 badSupplier && missingUpdate && missingSup && blankLabel && missingClaim && blankNote);
     }
 

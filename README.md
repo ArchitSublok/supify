@@ -51,7 +51,7 @@ Open http://localhost:5173. Build for production with `npm run build`.
 The pure-Java backend CLI (`backend/src/com/supify/`) runs with zero external JARs using `SupifyPlatform` and `loadSampleData()`:
 
 - **Launch interactive CLI (`backend\run.bat`):** Compiles into `backend\bin\` and runs `com.supify.app.Main` (`-cp bin`) with four menus (**Buyer**, **Supplier**, **Verifier**, **Files & Monitor**), persistent Supplier CRUD (`data/suppliers.csv`), and live 30-second expiry updates.
-- **Run tests (`backend\test.bat`):** Executes `com.supify.app.TestApp` (8 checks covering Supplier CRUD & CSV restart persistence, Comparator search/sorting, claim renewal, the 4-layer spine & trust capping, `ExpiryThread`, File I/O, and checked `SupifyException`).
+- **Run tests (`backend\test.bat`):** Executes `com.supify.app.TestApp` (9 checks covering Supplier CRUD & CSV restart persistence, Comparator search/sorting, duplicate claims, claim renewal, the 4-layer spine & trust capping, `ExpiryThread`, File I/O, and checked `SupifyException`).
 
 ```bat
 cd backend

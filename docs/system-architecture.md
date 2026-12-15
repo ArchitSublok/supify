@@ -48,7 +48,7 @@ flowchart TD
 | `com.supify.model` | `TrustBand`, `VerificationMethod`, `Supplier`, `Claim`, `Evidence`, `VerificationCheck`, `Attestation` | 4-layer verification spine entities & weighted enums |
 | `com.supify.dao` | `FileHelper` | Buffered CSV persistence (`suppliers.csv`), binary proof copy (`data/proofs/`), & append-only `audit.log` |
 | `com.supify.service` | `SupifyException`, `SupifyPlatform`, `ExpiryThread` | Checked validation exception, shared `synchronized` platform (CRUD, CSV startup/reset, lambda `Comparator` search, trust rules), background daemon |
-| `com.supify.app` | `Main`, `TestApp` | Interactive 4-role CLI menus (`Buyer`, `Supplier`, `Verifier`, `Files & Monitor`) and 8-check automated suite |
+| `com.supify.app` | `Main`, `TestApp` | Interactive 4-role CLI menus (`Buyer`, `Supplier`, `Verifier`, `Files & Monitor`) and 9-check automated suite |
 
 ### UML Class Diagram
 

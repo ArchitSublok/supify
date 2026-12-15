@@ -222,6 +222,18 @@ public class Main {
                 if (pillar.isEmpty()) pillar = "QUALITY";
                 String val = readLine(sc, "Certificate / value");
                 if (val == null) break;
+                String claimTypeKey = label.toLowerCase().replace(" ", "_");
+                Claim duplicate = platform.findDuplicateClaim(active.getId(), claimTypeKey, val);
+                if (duplicate != null) {
+                    System.out.println("  [WARN] This matches existing claim " + duplicate.getId()
+                            + " (" + duplicate.getLabel() + ").");
+                    String proceed = readLine(sc, "Submit another copy anyway? (Y/N) [N]");
+                    if (proceed == null) break;
+                    if (!proceed.equalsIgnoreCase("Y")) {
+                        System.out.println("  Claim submission cancelled.");
+                        continue;
+                    }
+                }
                 String inputPath = readLine(sc, "Proof file path (e.g. C:\\cert.pdf, or ENTER for default)");
                 if (inputPath == null) break;
                 inputPath = inputPath.replace("\"", "").trim();
@@ -244,7 +256,7 @@ public class Main {
                     }
                 }
                 try {
-                    Claim c = platform.submitClaim(active.getId(), label.toLowerCase().replace(" ", "_"),
+                    Claim c = platform.submitClaim(active.getId(), claimTypeKey,
                             label, pillar, val, label + " Proof", "PDF", storedPath);
                     logAction("Submitted claim " + c.getId() + " for " + active.getId() + " (" + storedPath + ")");
                     System.out.println("  Submitted " + c.getId() + " with proof (" + storedPath + ") for verifier review.");

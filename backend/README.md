@@ -13,7 +13,7 @@ Simple pure-Java console application (**13 `.java` files across 4 packages** + `
 | **Custom Checked Exception** | `SupifyException extends Exception` for validation guards | `SupifyException.java`, `SupifyPlatform.java` |
 | **Multithreading & Synchronization** | Daemon `ExpiryThread(platform)` (`sleep`, `interrupt`, `volatile`) sharing `synchronized SupifyPlatform` | `ExpiryThread.java`, `SupifyPlatform.java` |
 | **File I/O (Character & Byte Streams)** | Buffered `FileWriter`/`FileReader` automatic CSV persistence (`data/suppliers.csv`), `FileInputStream`/`FileOutputStream` proof file copy (`data/proofs/`), & append-mode `audit.log` | `FileHelper.java`, `SupifyPlatform.java` |
-| **Interactive CRUD & Automated Tests** | Add/Update/Delete/Switch Supplier, claim renewal + zero-dependency 8-check suite | `Main.java`, `TestApp.java` |
+| **Interactive CRUD & Automated Tests** | Add/Update/Delete/Switch Supplier, claim renewal, duplicate claim warning + zero-dependency 9-check suite | `Main.java`, `TestApp.java` |
 
 ---
 
@@ -53,7 +53,7 @@ backend/
 ### Windows Batch Scripts
 Inside `backend\`:
 - Run **`run.bat`** to compile and open the interactive CLI (`Buyer`, `Supplier`, `Verifier`, `Files & Monitor` menus).
-- Run **`test.bat`** to compile and run the 8-check test suite (`TestApp`).
+- Run **`test.bat`** to compile and run the 9-check test suite (`TestApp`).
 
 ### Manual Commands
 ```bat
@@ -70,6 +70,6 @@ java -cp bin com.supify.app.TestApp
 ## 4. Interactive CLI Menus (`Main.java`)
 
 - **`[1] Buyer Menu`:** `[1]` List All Suppliers · `[2]` Search & Sort Suppliers (Score, Capacity, or Name) · `[3]` Inspect Supplier & Claims (4-layer `Claim → Evidence → Check → Attestation`) · `[4]` Compare Two Suppliers
-- **`[2] Supplier Menu`:** `[1]` Switch Active Supplier · `[2]` Add New Supplier · `[3]` Update Active Supplier · `[4]` Delete a Supplier · `[5]` Submit Claim + Proof Document · `[6]` View Active Expiry Timers · `[7]` Renew a claim expiring within 30 days or past expiry with updated proof
+- **`[2] Supplier Menu`:** `[1]` Switch Active Supplier · `[2]` Add New Supplier · `[3]` Update Active Supplier · `[4]` Delete a Supplier · `[5]` Submit Claim + Proof Document (warns before duplicate claims) · `[6]` View Active Expiry Timers · `[7]` Renew a claim expiring within 30 days or past expiry with updated proof
 - **`[3] Verifier Menu`:** `[1]` View Pending Claims · `[2]` Approve or Reject Claim (creates immutable `VerificationCheck`, issues `Attestation` on PASS, recalculates `TrustBand`, saves CSV); renewals retain a link to the previous claim
 - **`[4] Files & Monitor Menu`:** `[1]` Background Thread Status (`main` + `ExpiryThread` daemon) · `[2]` Save & Reload CSV Now (`data/suppliers.csv`) · `[3]` View Audit Log (`data/audit.log`) · `[4]` Reset to 5 Default Sample Suppliers
