@@ -36,9 +36,9 @@ public class SupifyPlatform {
 
     public SupifyPlatform() {
         // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
-        users.put("buyer@gmail.com", new User("Buyer", "buyer@gmail.com", "buyer1234", "BUYER"));
-        users.put("supplier@gmail.com", new User("Supplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
-        users.put("verifier@gmail.com", new User("Verifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
+        users.put("buyer@gmail.com", new User("testbuyer", "buyer@gmail.com", "buyer1234", "BUYER"));
+        users.put("supplier@gmail.com", new User("testsupplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
+        users.put("verifier@gmail.com", new User("testverifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
     }
 
     public synchronized User register(String name, String email, String password, String role) throws SupifyException {
