@@ -5,6 +5,7 @@ import com.supify.model.Attestation;
 import com.supify.model.Claim;
 import com.supify.model.Evidence;
 import com.supify.model.Supplier;
+import com.supify.model.TrustBand;
 import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
@@ -16,7 +17,9 @@ import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
+import java.util.Set;
 
 // Main entry point and user-friendly console menus for Supify
 public class Main {
@@ -149,9 +152,10 @@ public class Main {
             System.out.println("  [2] Search & Sort Suppliers");
             System.out.println("  [3] Inspect Supplier & Claims");
             System.out.println("  [4] Compare Two Suppliers");
+            System.out.println("  [5] Trust & Catalog Summary");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-4]", -1);
+            int ch = readInt(sc, "Choice [0-5]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
@@ -178,10 +182,28 @@ public class Main {
                 System.out.println("  Cap: " + a.getCapacityPerMonth() + "/mo | MOQ: " + a.getMoq() + " | Lead: " + a.getLeadTime());
                 System.out.println("  " + b);
                 System.out.println("  Cap: " + b.getCapacityPerMonth() + "/mo | MOQ: " + b.getMoq() + " | Lead: " + b.getLeadTime());
+            } else if (ch == 5) {
+                printCatalogSummary(platform);
             } else {
                 System.out.println("  Invalid option.");
             }
         }
+    }
+
+    private static void printCatalogSummary(SupifyPlatform platform) {
+        System.out.println("\n--- Trust & Catalog Summary ---");
+        System.out.println("  Total Suppliers : " + platform.count());
+        System.out.println("  Pending Claims  : " + platform.getPendingClaims().size());
+
+        Map<TrustBand, Integer> bandCounts = platform.getTrustBandCounts();
+        System.out.println("  Suppliers by Trust Band:");
+        for (TrustBand band : TrustBand.values()) {
+            System.out.println("    - " + band + ": " + bandCounts.get(band));
+        }
+
+        Set<String> cities = platform.getAllCities();
+        System.out.println("  Unique Cities (" + cities.size() + "): " + cities);
+        System.out.println("  Categories    (" + platform.getAllCategories().size() + "): " + platform.getAllCategories());
     }
 
     private static void supplierMenu(Scanner sc, SupifyPlatform platform) {
@@ -425,30 +447,45 @@ public class Main {
         while (true) {
             showAlerts(platform);
             printHeader("VERIFIER MENU");
-            System.out.println("  [1] View Pending Claims");
-            System.out.println("  [2] Approve or Reject Claim");
+            System.out.println("  [1] View Pending Claims (All)");
+            System.out.println("  [2] Filter Pending Claims (Supplier / Pillar / Renewals)");
+            System.out.println("  [3] Approve or Reject Claim");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-2]", -1);
+            int ch = readInt(sc, "Choice [0-3]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
-            List<Claim> pending = platform.getPendingClaims();
             if (ch == 1) {
-                if (pending.isEmpty()) {
-                    System.out.println("  No pending claims.");
-                } else {
-                    for (Claim c : pending) {
-                        System.out.println("  - " + c + " | Supplier: " + c.getSupplierId());
-                        for (Evidence e : platform.getEvidenceForClaim(c.getId())) {
-                            System.out.println("      Proof: " + e);
-                        }
-                    }
-                }
+                printPendingClaims(platform, platform.getPendingClaims());
             } else if (ch == 2) {
-                reviewClaim(sc, platform, pending);
+                String supId = readLine(sc, "Supplier ID (ENTER for all)");
+                if (supId == null) break;
+                String pillar = readLine(sc, "Pillar [IDENTITY/LEGAL/QUALITY/CAPABILITY] (ENTER for all)");
+                if (pillar == null) break;
+                String renewalAns = readLine(sc, "Renewals only? (Y/N) [N]");
+                if (renewalAns == null) break;
+
+                boolean renewalsOnly = renewalAns.equalsIgnoreCase("Y");
+                List<Claim> filtered = platform.filterPendingClaims(supId, pillar, renewalsOnly);
+                printPendingClaims(platform, filtered);
+            } else if (ch == 3) {
+                reviewClaim(sc, platform, platform.getPendingClaims());
             } else {
                 System.out.println("  Invalid option.");
+            }
+        }
+    }
+
+    private static void printPendingClaims(SupifyPlatform platform, List<Claim> pending) {
+        if (pending.isEmpty()) {
+            System.out.println("  No matching pending claims.");
+            return;
+        }
+        for (Claim c : pending) {
+            System.out.println("  - " + c + " | Supplier: " + c.getSupplierId());
+            for (Evidence e : platform.getEvidenceForClaim(c.getId())) {
+                System.out.println("      Proof: " + e);
             }
         }
     }

@@ -13,6 +13,8 @@ import com.supify.service.SupifyPlatform;
 import java.io.File;
 import java.io.FileWriter;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 // Runs 10 simple checks covering all core Java features + JDBC
 public class TestApp {
@@ -33,6 +35,8 @@ public class TestApp {
         testExceptionGuards();
         testJdbcIntegration();
         testRoleLogin();
+        testVerifierQueueFilters();
+        testCatalogSummary();
 
         System.out.println("\n=== TEST SUMMARY: " + passed + " PASSED, " + failed + " FAILED ===");
         if (failed > 0) {
@@ -296,6 +300,51 @@ public class TestApp {
         } finally {
             tempUsers.delete();
         }
+    }
+
+    private static void testVerifierQueueFilters() throws Exception {
+        SupifyPlatform platform = new SupifyPlatform();
+        platform.save(new Supplier("SUP-F1", "Filter One", "Pune", "Steel", 1000, 10, "5 days"));
+        platform.save(new Supplier("SUP-F2", "Filter Two", "Surat", "Textiles", 2000, 20, "7 days"));
+
+        Claim c1 = platform.submitClaim("SUP-F1", "gst", "GST", "IDENTITY", "27F1", "GST PDF", "PDF", "f1.pdf");
+        Claim c2 = platform.submitClaim("SUP-F1", "iso", "ISO", "QUALITY", "ISO-F1", "ISO PDF", "PDF", "iso.pdf");
+        Claim c3 = platform.submitClaim("SUP-F2", "iso", "ISO", "QUALITY", "ISO-F2", "ISO PDF", "PDF", "iso2.pdf");
+        platform.verifyClaim(c1.getId(), "Verifier", VerificationMethod.DOCUMENT_REVIEW, true, "Valid", 10);
+        Claim renewal = platform.renewClaim(c1.getId(), "27F1-NEW", "New GST PDF", "PDF", "f1_new.pdf");
+
+        List<Claim> all = platform.filterPendingClaims("", "", false);
+        List<Claim> bySupplier = platform.filterPendingClaims("sup-f1", null, false);
+        List<Claim> byPillar = platform.filterPendingClaims(null, "quality", false);
+        List<Claim> renewalsOnly = platform.filterPendingClaims(null, null, true);
+        List<Claim> combined = platform.filterPendingClaims("SUP-F1", "IDENTITY", true);
+        List<Claim> emptyMatch = platform.filterPendingClaims("SUP-F2", "IDENTITY", false);
+
+        check("12. Verifier Queue Filters (Supplier, Pillar, Renewals)",
+                all.size() == 3
+                        && bySupplier.size() == 2 && bySupplier.contains(c2) && bySupplier.contains(renewal)
+                        && byPillar.size() == 2 && byPillar.contains(c2) && byPillar.contains(c3)
+                        && renewalsOnly.size() == 1 && renewalsOnly.get(0).equals(renewal)
+                        && combined.size() == 1 && combined.get(0).equals(renewal)
+                        && emptyMatch.isEmpty());
+    }
+
+    private static void testCatalogSummary() throws Exception {
+        SupifyPlatform platform = new SupifyPlatform();
+        platform.loadSampleData();
+        platform.addSupplier("Pune Extra Co", "Pune", "Fasteners", 5000, 50, "10 days");
+
+        Map<TrustBand, Integer> bandCounts = platform.getTrustBandCounts();
+        Set<String> cities = platform.getAllCities();
+
+        check("13. Trust Summary (EnumMap) & Unique Cities (HashSet)",
+                bandCounts.get(TrustBand.AUDITED) == 2
+                        && bandCounts.get(TrustBand.VERIFIED) == 1
+                        && bandCounts.get(TrustBand.BASIC) == 1
+                        && bandCounts.get(TrustBand.UNVERIFIED) == 2
+                        && platform.count() == 6
+                        && cities.size() == 5
+                        && cities.contains("Pune"));
     }
 
     private static void check(String name, boolean condition) {
