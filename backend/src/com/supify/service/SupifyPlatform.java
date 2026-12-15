@@ -7,10 +7,12 @@ import com.supify.model.Claim;
 import com.supify.model.Evidence;
 import com.supify.model.Supplier;
 import com.supify.model.TrustBand;
+import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import java.io.File;
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,9 +30,70 @@ public class SupifyPlatform {
     private final List<VerificationCheck> checks = new ArrayList<>();
     private final Map<String, Attestation> attestations = new HashMap<>();
     private final List<String> alerts = new ArrayList<>();
+    private final Map<String, User> users = new HashMap<>();
+    private File usersFile;
     private int idCounter = 100;
     private int supplierCounter = 5;
     private boolean dbEnabled = false;
+
+    public SupifyPlatform() {
+        // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
+        users.put("buyer@gmail.com", new User("testbuyer", "buyer@gmail.com", "buyer1234", "BUYER"));
+        users.put("supplier@gmail.com", new User("testsupplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
+        users.put("verifier@gmail.com", new User("testverifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
+    }
+
+    public synchronized void loadUsers(File file) {
+        this.usersFile = file;
+        try {
+            for (User u : FileHelper.loadUsers(file)) {
+                users.put(u.getEmail().toLowerCase(), u);
+            }
+        } catch (IOException ignored) {
+        }
+    }
+
+    public synchronized User register(String name, String email, String password, String role) throws SupifyException {
+        if (name == null || name.trim().isEmpty()) {
+            throw new SupifyException("Name cannot be empty.");
+        }
+        String key = (email == null) ? "" : email.trim().toLowerCase();
+        if (!key.endsWith("@gmail.com") || key.length() <= "@gmail.com".length()) {
+            throw new SupifyException("Email must be a valid @gmail.com address.");
+        }
+        if (password == null || password.trim().isEmpty()) {
+            throw new SupifyException("Password cannot be empty.");
+        }
+        String r = (role == null) ? "" : role.trim().toUpperCase();
+        if (!"BUYER".equals(r) && !"SUPPLIER".equals(r)) {
+            throw new SupifyException("New accounts can only be BUYER or SUPPLIER.");
+        }
+        if (users.containsKey(key)) {
+            throw new SupifyException("Account already exists: " + key);
+        }
+        User user = new User(name.trim(), key, password, r);
+        users.put(key, user);
+        if (usersFile != null) {
+            try {
+                FileHelper.saveUsers(usersFile, users.values());
+            } catch (IOException e) {
+                users.remove(key);
+                throw new SupifyException("Could not save user: " + e.getMessage(), e);
+            }
+        }
+        return user;
+    }
+
+    public synchronized User login(String email, String password) throws SupifyException {
+        if (email == null || password == null) {
+            throw new SupifyException("Email and password are required.");
+        }
+        User user = users.get(email.trim().toLowerCase());
+        if (user == null || !user.getPassword().equals(password)) {
+            throw new SupifyException("Invalid email or password.");
+        }
+        return user;
+    }
 
     public synchronized boolean isDbEnabled() {
         return dbEnabled;
@@ -127,31 +190,26 @@ public class SupifyPlatform {
         if (s == null) {
             throw new SupifyException("Supplier not found: " + id);
         }
-        if (name != null && !name.trim().isEmpty()) {
-            s.setName(name.trim());
-        }
-        if (city != null && !city.trim().isEmpty()) {
-            s.setCity(city.trim());
-        }
-        if (category != null && !category.trim().isEmpty()) {
-            s.setCategory(category.trim());
-        }
-        if (capacityPerMonth > 0) {
-            s.setCapacityPerMonth(capacityPerMonth);
-        }
-        if (moq > 0) {
-            s.setMoq(moq);
-        }
-        if (leadTime != null && !leadTime.trim().isEmpty()) {
-            s.setLeadTime(leadTime.trim());
-        }
+        String newName = (name != null && !name.trim().isEmpty()) ? name.trim() : s.getName();
+        String newCity = (city != null && !city.trim().isEmpty()) ? city.trim() : s.getCity();
+        String newCat = (category != null && !category.trim().isEmpty()) ? category.trim() : s.getCategory();
+        int newCap = (capacityPerMonth > 0) ? capacityPerMonth : s.getCapacityPerMonth();
+        int newMoq = (moq > 0) ? moq : s.getMoq();
+        String newLead = (leadTime != null && !leadTime.trim().isEmpty()) ? leadTime.trim() : s.getLeadTime();
+
         if (dbEnabled) {
             try {
-                DbHelper.updateSupplier(s);
+                DbHelper.updateSupplier(new Supplier(id, newName, newCity, newCat, newCap, newMoq, newLead));
             } catch (SQLException e) {
                 throw new SupifyException("MySQL update failed: " + e.getMessage(), e);
             }
         }
+        s.setName(newName);
+        s.setCity(newCity);
+        s.setCategory(newCat);
+        s.setCapacityPerMonth(newCap);
+        s.setMoq(newMoq);
+        s.setLeadTime(newLead);
         return s;
     }
 
@@ -201,27 +259,30 @@ public class SupifyPlatform {
         return true;
     }
 
-    // Tries MySQL JDBC first; falls back cleanly to CSV/sample data if MySQL is offline
+    // Tries MySQL JDBC first; falls back cleanly to CSV/sample data if MySQL is unreachable
     public synchronized String loadStartupDataWithJdbc(File csvFile) {
-        if (DbHelper.isAvailable()) {
-            try {
-                return loadFromDatabase();
-            } catch (SQLException e) {
-                dbEnabled = false;
-                return loadStartupData(csvFile) + " (MySQL load error: " + e.getMessage() + ")";
-            }
+        try {
+            return loadFromDatabase();
+        } catch (SQLException e) {
+            dbEnabled = false;
+            return loadStartupData(csvFile) + " (MySQL offline — using CSV fallback)";
         }
-        dbEnabled = false;
-        return loadStartupData(csvFile) + " (MySQL offline — using CSV fallback)";
     }
 
-    // Loads all 5 existing MySQL tables (supplier, claim, evidence, verification_check, attestation)
+    // Loads all 5 existing MySQL tables using a single connection
     public synchronized String loadFromDatabase() throws SQLException {
-        List<Supplier> dbSuppliers = DbHelper.findAllSuppliers();
-        List<Claim> dbClaims = DbHelper.findAllClaims();
-        List<Evidence> dbEvidence = DbHelper.findAllEvidence();
-        List<VerificationCheck> dbChecks = DbHelper.findAllChecks();
-        List<Attestation> dbAttestations = DbHelper.findAllAttestations();
+        List<Supplier> dbSuppliers;
+        List<Claim> dbClaims;
+        List<Evidence> dbEvidence;
+        List<VerificationCheck> dbChecks;
+        List<Attestation> dbAttestations;
+        try (Connection conn = DbHelper.getConnection()) {
+            dbSuppliers = DbHelper.findAllSuppliers(conn);
+            dbClaims = DbHelper.findAllClaims(conn);
+            dbEvidence = DbHelper.findAllEvidence(conn);
+            dbChecks = DbHelper.findAllChecks(conn);
+            dbAttestations = DbHelper.findAllAttestations(conn);
+        }
 
         suppliers.clear();
         claims.clear();
@@ -300,6 +361,7 @@ public class SupifyPlatform {
 
     // Resets memory and CSV back to the 5 default sample suppliers
     public synchronized void resetToSampleData(File csvFile) {
+        dbEnabled = false;
         suppliers.clear();
         claims.clear();
         evidences.clear();
@@ -418,8 +480,7 @@ public class SupifyPlatform {
         Evidence evidence = new Evidence(nextId("EVD"), renewal.getId(), docTitle.trim(), docType, filePath);
         if (dbEnabled) {
             try {
-                DbHelper.insertClaim(renewal);
-                DbHelper.insertEvidence(evidence);
+                DbHelper.saveClaimWithEvidence(renewal, evidence);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL renewal insert failed: " + e.getMessage(), e);
             }
@@ -540,10 +601,7 @@ public class SupifyPlatform {
 
         if (dbEnabled) {
             try {
-                DbHelper.insertClaim(claim);
-                if (evidence != null) {
-                    DbHelper.insertEvidence(evidence);
-                }
+                DbHelper.saveClaimWithEvidence(claim, evidence);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL claim insert failed: " + e.getMessage(), e);
             }
@@ -578,11 +636,7 @@ public class SupifyPlatform {
 
         if (dbEnabled) {
             try {
-                DbHelper.insertCheck(check);
-                if (attestation != null) {
-                    DbHelper.insertAttestation(attestation, verifierName);
-                }
-                DbHelper.updateClaimStatus(claimId, newStatus);
+                DbHelper.saveVerification(check, attestation, verifierName, newStatus);
             } catch (SQLException e) {
                 throw new SupifyException("MySQL verification save failed: " + e.getMessage(), e);
             }
@@ -668,8 +722,7 @@ public class SupifyPlatform {
                     claim.setStatus("EXPIRED");
                     if (dbEnabled) {
                         try {
-                            DbHelper.updateAttestationState(att.getId(), "EXPIRED");
-                            DbHelper.updateClaimStatus(claim.getId(), "EXPIRED");
+                            DbHelper.expireAttestation(att.getId(), claim.getId());
                         } catch (SQLException e) {
                             System.err.println("MySQL expiry update failed: " + e.getMessage());
                         }

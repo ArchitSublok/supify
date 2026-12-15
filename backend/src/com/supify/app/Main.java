@@ -5,6 +5,7 @@ import com.supify.model.Attestation;
 import com.supify.model.Claim;
 import com.supify.model.Evidence;
 import com.supify.model.Supplier;
+import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import com.supify.service.ExpiryThread;
@@ -20,57 +21,123 @@ import java.util.Scanner;
 // Main entry point and user-friendly console menus for Supify
 public class Main {
     private static final File CSV_FILE = new File("data/suppliers.csv");
+    private static final File USERS_FILE = new File("data/users.csv");
     private static final File LOG_FILE = new File("data/audit.log");
 
     public static void main(String[] args) {
         SupifyPlatform platform = new SupifyPlatform();
+        platform.loadUsers(USERS_FILE);
         System.out.println("\n" + platform.loadStartupDataWithJdbc(CSV_FILE));
 
         ExpiryThread monitor = new ExpiryThread(platform);
         monitor.start();
 
         try (Scanner sc = new Scanner(System.in)) {
+            User currentUser = null;
             boolean running = true;
             while (running) {
+                if (currentUser == null) {
+                    currentUser = loginPrompt(sc, platform);
+                    if (currentUser == null) {
+                        saveCsv(platform);
+                        break;
+                    }
+                    logAction("Login: " + currentUser.getEmail() + " (" + currentUser.getRole() + ")");
+                }
+
                 showAlerts(platform);
-                printHeader("SUPIFY :: Supplier Discovery & Verification CLI ["
-                        + (platform.isDbEnabled() ? "MySQL JDBC" : "CSV Mode") + "]");
-                System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
-                System.out.println("  [2] Supplier Menu    (Add, Update, Delete, Submit Claim)");
-                System.out.println("  [3] Verifier Menu    (Review Pending Claims, Approve/Reject)");
-                System.out.println("  [4] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)");
+                String role = currentUser.getRole();
+                printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ")");
+                if ("BUYER".equals(role)) {
+                    System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
+                    System.out.println("  [2] Logout / Switch User");
+                } else if ("SUPPLIER".equals(role)) {
+                    System.out.println("  [1] Supplier Menu    (Add, Update, Delete, Submit Claim)");
+                    System.out.println("  [2] Logout / Switch User");
+                } else if ("VERIFIER".equals(role)) {
+                    System.out.println("  [1] Verifier Menu    (Review Pending Claims, Approve/Reject)");
+                    System.out.println("  [2] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)");
+                    System.out.println("  [3] Logout / Switch User");
+                }
                 System.out.println("  [0] Save & Exit");
 
-                int choice = readInt(sc, "Select [0-4]", -1);
+                int choice = readInt(sc, "Select option", -1);
                 if (choice == -2) {
                     break;
                 }
-                switch (choice) {
-                    case 1:
-                        buyerMenu(sc, platform);
-                        break;
-                    case 2:
-                        supplierMenu(sc, platform);
-                        break;
-                    case 3:
-                        verifierMenu(sc, platform);
-                        break;
-                    case 4:
-                        adminMenu(sc, platform, monitor);
-                        break;
-                    case 0:
-                        running = false;
-                        saveCsv(platform);
-                        monitor.stopMonitor();
-                        System.out.println("\nSaved catalog to " + CSV_FILE.getPath() + ". Goodbye!");
-                        break;
-                    default:
-                        System.out.println("  Invalid option.");
-                        break;
+                if (choice == 0) {
+                    running = false;
+                    saveCsv(platform);
+                    monitor.stopMonitor();
+                    System.out.println("\nSaved catalog to " + CSV_FILE.getPath() + ". Goodbye!");
+                } else if ("BUYER".equals(role) && choice == 1) {
+                    buyerMenu(sc, platform);
+                } else if ("SUPPLIER".equals(role) && choice == 1) {
+                    supplierMenu(sc, platform);
+                } else if ("VERIFIER".equals(role) && choice == 1) {
+                    verifierMenu(sc, platform);
+                } else if ("VERIFIER".equals(role) && choice == 2) {
+                    adminMenu(sc, platform, monitor);
+                } else if ((!"VERIFIER".equals(role) && choice == 2)
+                        || ("VERIFIER".equals(role) && choice == 3)) {
+                    System.out.println("  Logged out: " + currentUser.getName());
+                    currentUser = null;
+                } else {
+                    System.out.println("  Invalid option.");
                 }
             }
         } finally {
             monitor.stopMonitor();
+        }
+    }
+
+    private static User loginPrompt(Scanner sc, SupifyPlatform platform) {
+        while (true) {
+            printHeader("SUPIFY");
+            System.out.println("  [1] Login");
+            System.out.println("  [2] Create Account");
+            System.out.println("  [0] Exit");
+
+            int ch = readInt(sc, "Select [0-2]", -1);
+            if (ch == -2 || ch == 0) {
+                return null;
+            }
+            if (ch == 1) {
+                String email = readLine(sc, "Email");
+                if (email == null) return null;
+                String password = readLine(sc, "Password");
+                if (password == null) return null;
+                try {
+                    User user = platform.login(email, password);
+                    System.out.println("  Welcome, " + user.getName() + " (" + user.getRole() + ")");
+                    return user;
+                } catch (SupifyException e) {
+                    System.out.println("  [ERROR] " + e.getMessage());
+                }
+            } else if (ch == 2) {
+                String name = readLine(sc, "Name");
+                if (name == null) return null;
+                String email = readLine(sc, "Email");
+                if (email == null) return null;
+                String password = readLine(sc, "Password");
+                if (password == null) return null;
+                int r = readInt(sc, "Role [1=Buyer, 2=Supplier]", 1);
+                if (r == -2) return null;
+                if (r != 1 && r != 2) {
+                    System.out.println("  Invalid role.");
+                    continue;
+                }
+                String role = (r == 2) ? "SUPPLIER" : "BUYER";
+                try {
+                    User user = platform.register(name, email, password, role);
+                    System.out.println("  Welcome, " + user.getName() + " (" + user.getRole() + ")");
+                    return user;
+                } catch (SupifyException e) {
+                    System.out.println("  [ERROR] " + e.getMessage());
+                }
+            } else {
+                System.out.println("  Invalid option.");
+            }
         }
     }
 

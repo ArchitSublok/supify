@@ -2,6 +2,7 @@ package com.supify.dao;
 
 import com.supify.model.Supplier;
 import com.supify.model.TrustBand;
+import com.supify.model.User;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -12,6 +13,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 // Reads and writes supplier CSV files and the audit log using FileReader/FileWriter
@@ -114,6 +116,38 @@ public class FileHelper {
             }
         }
         return target;
+    }
+
+    // Saves and loads registered users in data/users.csv so accounts survive restarts
+    public static void saveUsers(File file, Collection<User> users) throws IOException {
+        ensureParentDir(file);
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(file))) {
+            bw.write("name,email,password,role");
+            bw.newLine();
+            for (User u : users) {
+                bw.write(clean(u.getName()) + "," + clean(u.getEmail()) + ","
+                        + clean(u.getPassword()) + "," + clean(u.getRole()));
+                bw.newLine();
+            }
+        }
+    }
+
+    public static List<User> loadUsers(File file) throws IOException {
+        List<User> loaded = new ArrayList<>();
+        if (file == null || !file.exists()) {
+            return loaded;
+        }
+        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+            br.readLine(); // skip header
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] p = line.split(",");
+                if (p.length >= 4 && !p[1].trim().isEmpty()) {
+                    loaded.add(new User(p[0].trim(), p[1].trim().toLowerCase(), p[2].trim(), p[3].trim().toUpperCase()));
+                }
+            }
+        }
+        return loaded;
     }
 
     private static void ensureParentDir(File file) {

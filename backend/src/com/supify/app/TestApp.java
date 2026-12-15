@@ -1,10 +1,10 @@
 package com.supify.app;
 
-import com.supify.dao.DbHelper;
 import com.supify.dao.FileHelper;
 import com.supify.model.Claim;
 import com.supify.model.Supplier;
 import com.supify.model.TrustBand;
+import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import com.supify.service.ExpiryThread;
@@ -32,6 +32,7 @@ public class TestApp {
         testFileHelper();
         testExceptionGuards();
         testJdbcIntegration();
+        testRoleLogin();
 
         System.out.println("\n=== TEST SUMMARY: " + passed + " PASSED, " + failed + " FAILED ===");
         if (failed > 0) {
@@ -238,24 +239,62 @@ public class TestApp {
     }
 
     private static void testJdbcIntegration() throws Exception {
-        if (DbHelper.isAvailable()) {
-            SupifyPlatform platform = new SupifyPlatform();
-            platform.loadFromDatabase();
-            Supplier added = platform.addSupplier("JDBC Test Corp", "Pune", "Testing", 1000, 10, "7 days");
-            platform.updateSupplier(added.getId(), "", "Mumbai", "", 2000, 0, "");
-            boolean deleted = platform.deleteSupplier(added.getId());
-            check("10. MySQL JDBC Live Round-Trip (5-table schema)",
-                    platform.isDbEnabled() && deleted);
-        } else {
-            SupifyPlatform platform = new SupifyPlatform();
-            File tempCsv = new File("data/test_jdbc_fallback.csv");
-            try {
-                String msg = platform.loadStartupDataWithJdbc(tempCsv);
+        SupifyPlatform platform = new SupifyPlatform();
+        File tempCsv = new File("data/test_jdbc_fallback.csv");
+        try {
+            String msg = platform.loadStartupDataWithJdbc(tempCsv);
+            if (platform.isDbEnabled()) {
+                Supplier added = platform.addSupplier("JDBC Test Corp", "Pune", "Testing", 1000, 10, "7 days");
+                platform.updateSupplier(added.getId(), "", "Mumbai", "", 2000, 0, "");
+                Claim c = platform.submitClaim(added.getId(), "gst", "GST", "IDENTITY", "27TEST", "GST PDF", "PDF", "gst.pdf");
+                platform.verifyClaim(c.getId(), "Verifier", VerificationMethod.DOCUMENT_REVIEW, true, "OK", 60);
+                boolean deleted = platform.deleteSupplier(added.getId());
+                check("10. MySQL JDBC Live Round-Trip (5-table schema)", deleted);
+            } else {
                 check("10. MySQL JDBC Graceful Fallback (MySQL offline)",
-                        !platform.isDbEnabled() && platform.count() == 5 && msg.contains("fallback"));
-            } finally {
-                tempCsv.delete();
+                        platform.count() == 5 && msg.contains("fallback"));
             }
+        } finally {
+            tempCsv.delete();
+        }
+    }
+
+    private static void testRoleLogin() throws Exception {
+        File tempUsers = new File("data/test_users.csv");
+        try {
+            SupifyPlatform platform = new SupifyPlatform();
+            platform.loadUsers(tempUsers);
+            User buyer = platform.login("BUYER@gmail.com", "buyer1234");
+            User supplier = platform.login("supplier@gmail.com", "supplier1234");
+            User verifier = platform.login("verifier@gmail.com", "verifier1234");
+
+            boolean rejectedWrongPass = false;
+            boolean rejectedUnknown = false;
+            boolean rejectedDuplicate = false;
+            boolean rejectedVerifierSignup = false;
+            boolean rejectedNonGmail = false;
+            try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
+            try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
+
+            User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
+            try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
+            try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
+            try { platform.register("Bob", "bob@yahoo.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedNonGmail = true; }
+
+            SupifyPlatform restarted = new SupifyPlatform();
+            restarted.loadUsers(tempUsers);
+            User relogged = restarted.login("newbuyer@gmail.com", "pass1234");
+
+            check("11. Email/Password Login, Create Account & Restart Persistence",
+                    "BUYER".equals(buyer.getRole())
+                            && "SUPPLIER".equals(supplier.getRole())
+                            && "VERIFIER".equals(verifier.getRole())
+                            && "Vishal".equals(relogged.getName())
+                            && created.getEmail().equals(relogged.getEmail())
+                            && rejectedWrongPass && rejectedUnknown
+                            && rejectedDuplicate && rejectedVerifierSignup && rejectedNonGmail);
+        } finally {
+            tempUsers.delete();
         }
     }
 
