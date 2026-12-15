@@ -63,9 +63,9 @@ public class Main {
                 if ("BUYER".equals(role)) {
                     printMenu(header, "[1] Buyer Menu       (Browse, Search, Inspect, Compare)", "[2] Logout / Switch User", "[0] Save & Exit");
                 } else if ("SUPPLIER".equals(role)) {
-                    printMenu(header, "[1] Supplier Menu    (My Profile, Claims, History, Timers, Renewals)", "[2] Logout / Switch User", "[0] Save & Exit");
+                    printMenu(header, "[1] Supplier Menu    (My Profile, Claims, History & Timers, Renewals)", "[2] Logout / Switch User", "[0] Save & Exit");
                 } else {
-                    printMenu(header, "[1] Verifier Menu    (Review Pending Claims, Approve/Reject)",
+                    printMenu(header, "[1] Verifier Menu    (Review Claims, Approve/Reject, Trust Summary)",
                             "[2] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)", "[3] Logout / Switch User", "[0] Save & Exit");
                 }
 
@@ -148,9 +148,8 @@ public class Main {
                     "[2] Search & Sort Suppliers",
                     "[3] Inspect Supplier & Claims",
                     "[4] Compare Two Suppliers",
-                    "[5] Trust & Catalog Summary",
                     "[0] Back");
-            int ch = readInt(sc, "Choice [0-5]", -1);
+            int ch = readInt(sc, "Choice [0-4]", -1);
             if (ch == -2 || ch == 0) break;
             if (ch == 1) {
                 printSuppliers(platform.search("", null, "score"));
@@ -174,8 +173,6 @@ public class Main {
                 System.out.println("  " + a + "\n  Cap: " + a.getCapacityPerMonth() + "/mo | MOQ: " + a.getMoq() + " | Lead: " + a.getLeadTime());
                 System.out.println("  " + b + "\n  Cap: " + b.getCapacityPerMonth() + "/mo | MOQ: " + b.getMoq() + " | Lead: " + b.getLeadTime());
                 showExpiryHints(platform, Arrays.asList(a, b));
-            } else if (ch == 5) {
-                printCatalogSummary(platform);
             } else {
                 System.out.println("  Invalid option.");
             }
@@ -236,13 +233,12 @@ public class Main {
             printMenu("SUPPLIER MENU (" + mine.getId() + " - " + mine.getName() + ")",
                     "[1] View My Supplier Profile",
                     "[2] Update Profile & Submit Claim",
-                    "[3] View Active Expiry Timers",
-                    "[4] Renew Expiring / Expired Claim",
-                    "[5] View My Submissions & History",
-                    "[6] Delete My Supplier Profile",
+                    "[3] Renew Expiring / Expired Claim",
+                    "[4] My Submissions, History & Expiry Timers",
+                    "[5] Delete My Supplier Profile",
                     "[0] Back");
 
-            int ch = readInt(sc, "Choice [0-6]", -1);
+            int ch = readInt(sc, "Choice [0-5]", -1);
             if (ch == -2 || ch == 0) break;
             if (ch == 1) {
                 List<Claim> myClaims = platform.getClaimsForSupplier(mine.getId());
@@ -255,23 +251,10 @@ public class Main {
             } else if (ch == 2) {
                 updateProfileAndSubmitClaim(sc, platform, mine);
             } else if (ch == 3) {
-                System.out.println("\n  Active Timers for " + mine.getId() + ":");
-                int count = 0;
-                for (Claim c : platform.getClaimsForSupplier(mine.getId())) {
-                    Attestation a = platform.getActiveAttestationForClaim(c.getId());
-                    if (a != null) {
-                        System.out.println("  - " + c.getLabel() + " -> " + a.getState() + " via " + a.getMethod()
-                                + " (verified " + formatTimestamp(a.getVerifiedAt())
-                                + ", valid until " + formatTimestamp(a.getValidUntil()) + ", " + a.secondsLeft() + "s left)");
-                        count++;
-                    }
-                }
-                if (count == 0) System.out.println("  (No active attestations found.)");
-            } else if (ch == 4) {
                 renewClaim(sc, platform, mine);
-            } else if (ch == 5) {
+            } else if (ch == 4) {
                 viewMySubmissions(platform, mine);
-            } else if (ch == 6) {
+            } else if (ch == 5) {
                 String confirm = readLine(sc, "Delete your profile " + mine.getId() + " (" + mine.getName() + ")? (Y/N) [N]");
                 if (confirm == null) break;
                 if (confirm.equalsIgnoreCase("Y")) {
@@ -365,7 +348,7 @@ public class Main {
             int cmp = b.getSubmittedAt().compareTo(a.getSubmittedAt());
             return cmp != 0 ? cmp : b.getId().compareTo(a.getId());
         });
-        System.out.println("\n--- My Submissions & Verification History (" + supplier.getId() + " - " + supplier.getName() + ") ---");
+        System.out.println("\n--- My Submissions, History & Expiry Timers (" + supplier.getId() + " - " + supplier.getName() + ") ---");
         for (Claim c : claims) {
             String renewalTag = c.getPreviousClaimId() == null ? "" : " | Renewal of: " + c.getPreviousClaimId();
             System.out.println("  - " + c.getId() + " | [" + c.getPillar() + "] " + c.getLabel() + " = " + c.getValue() + " | Status: " + c.getStatus());
@@ -385,7 +368,7 @@ public class Main {
             List<Attestation> atts = platform.getAttestationsForClaim(c.getId());
             if (atts.isEmpty()) System.out.println("      Attest    : [No attestation issued yet]");
             else for (Attestation a : atts) {
-                String extra = "ACTIVE".equals(a.getState()) ? (" (" + a.secondsLeft() + "s left)") : "";
+                String extra = "ACTIVE".equals(a.getState()) ? (" (" + formatRemaining(a.secondsLeft()) + ")") : "";
                 System.out.println("      Attest    : " + a.getId() + " [" + a.getState() + "] via " + a.getMethod()
                         + " | Verified: " + formatTimestamp(a.getVerifiedAt())
                         + " | Valid Until: " + formatTimestamp(a.getValidUntil()) + extra);
@@ -438,8 +421,9 @@ public class Main {
                     "[1] View Pending Claims (All)",
                     "[2] Filter Pending Claims (Supplier / Pillar / Renewals)",
                     "[3] Approve or Reject Claim",
+                    "[4] Trust & Catalog Summary",
                     "[0] Back");
-            int ch = readInt(sc, "Choice [0-3]", -1);
+            int ch = readInt(sc, "Choice [0-4]", -1);
             if (ch == -2 || ch == 0) break;
             if (ch == 1) {
                 printPendingClaims(platform, platform.getPendingClaims());
@@ -453,6 +437,8 @@ public class Main {
                 printPendingClaims(platform, platform.filterPendingClaims(supId, pillar, renewalAns.equalsIgnoreCase("Y")));
             } else if (ch == 3) {
                 reviewClaim(sc, platform, platform.getPendingClaims());
+            } else if (ch == 4) {
+                printCatalogSummary(platform);
             } else {
                 System.out.println("  Invalid option.");
             }
@@ -543,7 +529,7 @@ public class Main {
             Attestation a = platform.getActiveAttestationForClaim(c.getId());
             if (a != null) {
                 System.out.println("      Attest   : " + a.getId() + " [" + a.getState() + " via " + a.getMethod()
-                        + ", verified " + formatTimestamp(a.getVerifiedAt()) + ", " + a.secondsLeft() + "s left]");
+                        + ", verified " + formatTimestamp(a.getVerifiedAt()) + ", " + formatRemaining(a.secondsLeft()) + "]");
             } else {
                 System.out.println("      Attest   : [NO ACTIVE ATTESTATION - Claim status: " + c.getStatus() + "]");
             }
@@ -581,7 +567,7 @@ public class Main {
         if (note.isEmpty()) note = "Reviewed uploaded proof.";
 
         try {
-            VerificationCheck check = platform.verifyClaim(target.getId(), "Verifier-01", method, approved, note, 86400);
+            VerificationCheck check = platform.verifyClaim(target.getId(), "Verifier-01", method, approved, note, SupifyPlatform.DEFAULT_VALIDITY_SECONDS);
             saveCsv(platform);
             logAction("Verified " + target.getId() + " -> " + check.getOutcome() + " (" + method + ")");
             System.out.println("  Saved: " + check);
@@ -679,6 +665,12 @@ public class Main {
 
     private static String formatTimestamp(LocalDateTime dt) {
         return dt == null ? "N/A" : dt.format(TS_FMT);
+    }
+
+    private static String formatRemaining(long sec) {
+        if (sec >= 86400) return (sec / 86400) + "d " + ((sec % 86400) / 3600) + "h left";
+        if (sec >= 3600) return (sec / 3600) + "h " + ((sec % 3600) / 60) + "m left";
+        return sec + "s left";
     }
 
     private static String readLine(Scanner sc, String prompt) {
