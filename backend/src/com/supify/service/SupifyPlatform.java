@@ -41,7 +41,27 @@ public class SupifyPlatform {
         users.put("verifier@gmail.com", new User("verifier@gmail.com", "verifier1234", "VERIFIER"));
     }
 
-    public User login(String email, String password) throws SupifyException {
+    public synchronized User register(String email, String password, String role) throws SupifyException {
+        if (email == null || !email.trim().contains("@")) {
+            throw new SupifyException("Enter a valid email address.");
+        }
+        if (password == null || password.trim().isEmpty()) {
+            throw new SupifyException("Password cannot be empty.");
+        }
+        String r = (role == null) ? "" : role.trim().toUpperCase();
+        if (!"BUYER".equals(r) && !"SUPPLIER".equals(r)) {
+            throw new SupifyException("New accounts can only be BUYER or SUPPLIER.");
+        }
+        String key = email.trim().toLowerCase();
+        if (users.containsKey(key)) {
+            throw new SupifyException("Account already exists: " + key);
+        }
+        User user = new User(key, password, r);
+        users.put(key, user);
+        return user;
+    }
+
+    public synchronized User login(String email, String password) throws SupifyException {
         if (email == null || password == null) {
             throw new SupifyException("Email and password are required.");
         }

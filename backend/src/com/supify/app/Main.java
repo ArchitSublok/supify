@@ -89,22 +89,44 @@ public class Main {
 
     private static User loginPrompt(Scanner sc, SupifyPlatform platform) {
         while (true) {
-            printHeader("SUPIFY LOGIN");
-            System.out.println("  (Enter 0 as email to exit)");
-            String email = readLine(sc, "Email");
-            if (email == null || "0".equals(email)) {
+            printHeader("SUPIFY");
+            System.out.println("  [1] Login");
+            System.out.println("  [2] Create Account");
+            System.out.println("  [0] Exit");
+
+            int ch = readInt(sc, "Select [0-2]", -1);
+            if (ch == -2 || ch == 0) {
                 return null;
             }
-            String password = readLine(sc, "Password");
-            if (password == null) {
-                return null;
-            }
-            try {
-                User user = platform.login(email, password);
-                System.out.println("  Welcome, " + user.getEmail() + " (" + user.getRole() + ")");
-                return user;
-            } catch (SupifyException e) {
-                System.out.println("  [ERROR] " + e.getMessage());
+            if (ch == 1) {
+                String email = readLine(sc, "Email");
+                if (email == null) return null;
+                String password = readLine(sc, "Password");
+                if (password == null) return null;
+                try {
+                    User user = platform.login(email, password);
+                    System.out.println("  Welcome, " + user.getEmail() + " (" + user.getRole() + ")");
+                    return user;
+                } catch (SupifyException e) {
+                    System.out.println("  [ERROR] " + e.getMessage());
+                }
+            } else if (ch == 2) {
+                String email = readLine(sc, "Email");
+                if (email == null) return null;
+                String password = readLine(sc, "Password");
+                if (password == null) return null;
+                int r = readInt(sc, "Role [1=Buyer, 2=Supplier]", 1);
+                if (r == -2) return null;
+                String role = (r == 2) ? "SUPPLIER" : "BUYER";
+                try {
+                    User user = platform.register(email, password, role);
+                    System.out.println("  Account created! Logged in as " + user.getEmail() + " (" + user.getRole() + ")");
+                    return user;
+                } catch (SupifyException e) {
+                    System.out.println("  [ERROR] " + e.getMessage());
+                }
+            } else {
+                System.out.println("  Invalid option.");
             }
         }
     }
