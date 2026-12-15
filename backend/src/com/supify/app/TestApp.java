@@ -263,14 +263,14 @@ public class TestApp {
 
     private static void testRoleLogin() throws Exception {
         SupifyPlatform platform = new SupifyPlatform();
-        User buyer = platform.login("BUYER@supify.com", "buyer123");
-        User supplier = platform.login("supplier@supify.com", "supplier123");
-        User verifier = platform.login("verifier@supify.com", "verifier123");
+        User buyer = platform.login("BUYER@gmail.com", "buyer1234");
+        User supplier = platform.login("supplier@gmail.com", "supplier1234");
+        User verifier = platform.login("verifier@gmail.com", "verifier1234");
 
         boolean rejectedWrongPass = false;
         boolean rejectedUnknown = false;
-        try { platform.login("buyer@supify.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
-        try { platform.login("nobody@supify.com", "buyer123"); } catch (SupifyException e) { rejectedUnknown = true; }
+        try { platform.login("buyer@gmail.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
+        try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
 
         check("11. Email/Password Login & Roles",
                 "BUYER".equals(buyer.getRole())

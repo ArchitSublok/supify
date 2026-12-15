@@ -36,9 +36,9 @@ public class SupifyPlatform {
 
     public SupifyPlatform() {
         // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
-        users.put("buyer@supify.com", new User("buyer@supify.com", "buyer123", "BUYER"));
-        users.put("supplier@supify.com", new User("supplier@supify.com", "supplier123", "SUPPLIER"));
-        users.put("verifier@supify.com", new User("verifier@supify.com", "verifier123", "VERIFIER"));
+        users.put("buyer@gmail.com", new User("buyer@gmail.com", "buyer1234", "BUYER"));
+        users.put("supplier@gmail.com", new User("supplier@gmail.com", "supplier1234", "SUPPLIER"));
+        users.put("verifier@gmail.com", new User("verifier@gmail.com", "verifier1234", "VERIFIER"));
     }
 
     public User login(String email, String password) throws SupifyException {
