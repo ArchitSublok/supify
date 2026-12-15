@@ -5,6 +5,7 @@ import com.supify.dao.FileHelper;
 import com.supify.model.Claim;
 import com.supify.model.Supplier;
 import com.supify.model.TrustBand;
+import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import com.supify.service.ExpiryThread;
@@ -32,6 +33,7 @@ public class TestApp {
         testFileHelper();
         testExceptionGuards();
         testJdbcIntegration();
+        testRoleLogin();
 
         System.out.println("\n=== TEST SUMMARY: " + passed + " PASSED, " + failed + " FAILED ===");
         if (failed > 0) {
@@ -257,6 +259,24 @@ public class TestApp {
                 tempCsv.delete();
             }
         }
+    }
+
+    private static void testRoleLogin() throws Exception {
+        SupifyPlatform platform = new SupifyPlatform();
+        User buyer = platform.login("BUYER@supify.com", "buyer123");
+        User supplier = platform.login("supplier@supify.com", "supplier123");
+        User verifier = platform.login("verifier@supify.com", "verifier123");
+
+        boolean rejectedWrongPass = false;
+        boolean rejectedUnknown = false;
+        try { platform.login("buyer@supify.com", "wrong"); } catch (SupifyException e) { rejectedWrongPass = true; }
+        try { platform.login("nobody@supify.com", "buyer123"); } catch (SupifyException e) { rejectedUnknown = true; }
+
+        check("11. Email/Password Login & Roles",
+                "BUYER".equals(buyer.getRole())
+                        && "SUPPLIER".equals(supplier.getRole())
+                        && "VERIFIER".equals(verifier.getRole())
+                        && rejectedWrongPass && rejectedUnknown);
     }
 
     private static void check(String name, boolean condition) {

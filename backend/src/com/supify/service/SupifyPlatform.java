@@ -7,6 +7,7 @@ import com.supify.model.Claim;
 import com.supify.model.Evidence;
 import com.supify.model.Supplier;
 import com.supify.model.TrustBand;
+import com.supify.model.User;
 import com.supify.model.VerificationCheck;
 import com.supify.model.VerificationMethod;
 import java.io.File;
@@ -28,9 +29,28 @@ public class SupifyPlatform {
     private final List<VerificationCheck> checks = new ArrayList<>();
     private final Map<String, Attestation> attestations = new HashMap<>();
     private final List<String> alerts = new ArrayList<>();
+    private final Map<String, User> users = new HashMap<>();
     private int idCounter = 100;
     private int supplierCounter = 5;
     private boolean dbEnabled = false;
+
+    public SupifyPlatform() {
+        // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
+        users.put("buyer@supify.com", new User("buyer@supify.com", "buyer123", "BUYER"));
+        users.put("supplier@supify.com", new User("supplier@supify.com", "supplier123", "SUPPLIER"));
+        users.put("verifier@supify.com", new User("verifier@supify.com", "verifier123", "VERIFIER"));
+    }
+
+    public User login(String email, String password) throws SupifyException {
+        if (email == null || password == null) {
+            throw new SupifyException("Email and password are required.");
+        }
+        User user = users.get(email.trim().toLowerCase());
+        if (user == null || !user.getPassword().equals(password)) {
+            throw new SupifyException("Invalid email or password.");
+        }
+        return user;
+    }
 
     public synchronized boolean isDbEnabled() {
         return dbEnabled;
