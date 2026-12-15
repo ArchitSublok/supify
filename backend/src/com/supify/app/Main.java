@@ -15,7 +15,10 @@ import com.supify.service.SupifyPlatform;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
@@ -26,6 +29,7 @@ public class Main {
     private static final File CSV_FILE = new File("data/suppliers.csv");
     private static final File USERS_FILE = new File("data/users.csv");
     private static final File LOG_FILE = new File("data/audit.log");
+    private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public static void main(String[] args) {
         SupifyPlatform platform = new SupifyPlatform();
@@ -48,14 +52,13 @@ public class Main {
                     logAction("Login: " + currentUser.getEmail() + " (" + currentUser.getRole() + ")");
                 }
 
-                showAlerts(platform);
                 String role = currentUser.getRole();
                 printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ")");
                 if ("BUYER".equals(role)) {
                     System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
                     System.out.println("  [2] Logout / Switch User");
                 } else if ("SUPPLIER".equals(role)) {
-                    System.out.println("  [1] Supplier Menu    (Add, Update, Delete, Submit Claim)");
+                    System.out.println("  [1] Supplier Menu    (My Profile, Claims, History, Timers, Renewals)");
                     System.out.println("  [2] Logout / Switch User");
                 } else if ("VERIFIER".equals(role)) {
                     System.out.println("  [1] Verifier Menu    (Review Pending Claims, Approve/Reject)");
@@ -76,7 +79,7 @@ public class Main {
                 } else if ("BUYER".equals(role) && choice == 1) {
                     buyerMenu(sc, platform);
                 } else if ("SUPPLIER".equals(role) && choice == 1) {
-                    supplierMenu(sc, platform);
+                    supplierMenu(sc, platform, currentUser);
                 } else if ("VERIFIER".equals(role) && choice == 1) {
                     verifierMenu(sc, platform);
                 } else if ("VERIFIER".equals(role) && choice == 2) {
@@ -146,7 +149,6 @@ public class Main {
 
     private static void buyerMenu(Scanner sc, SupifyPlatform platform) {
         while (true) {
-            showAlerts(platform);
             printHeader("BUYER MENU");
             System.out.println("  [1] List All Suppliers");
             System.out.println("  [2] Search & Sort Suppliers");
@@ -169,7 +171,9 @@ public class Main {
                 String sort = "score";
                 if (s == 2) sort = "capacity";
                 else if (s == 3) sort = "name";
-                printSuppliers(platform.search(kw, null, sort));
+                List<Supplier> matches = platform.search(kw, null, sort);
+                printSuppliers(matches);
+                showExpiryHints(platform, matches);
             } else if (ch == 3) {
                 inspectSupplier(sc, platform);
             } else if (ch == 4) {
@@ -182,6 +186,10 @@ public class Main {
                 System.out.println("  Cap: " + a.getCapacityPerMonth() + "/mo | MOQ: " + a.getMoq() + " | Lead: " + a.getLeadTime());
                 System.out.println("  " + b);
                 System.out.println("  Cap: " + b.getCapacityPerMonth() + "/mo | MOQ: " + b.getMoq() + " | Lead: " + b.getLeadTime());
+                List<Supplier> compared = new ArrayList<>();
+                compared.add(a);
+                compared.add(b);
+                showExpiryHints(platform, compared);
             } else if (ch == 5) {
                 printCatalogSummary(platform);
             } else {
@@ -206,105 +214,165 @@ public class Main {
         System.out.println("  Categories    (" + platform.getAllCategories().size() + "): " + platform.getAllCategories());
     }
 
-    private static void supplierMenu(Scanner sc, SupifyPlatform platform) {
-        String activeId = resolveActiveSupplier(platform, "SUP-1");
+    private static void supplierMenu(Scanner sc, SupifyPlatform platform, User currentUser) {
         while (true) {
-            showAlerts(platform);
-            activeId = resolveActiveSupplier(platform, activeId);
-            Supplier active = (activeId == null) ? null : platform.findById(activeId);
-            String title = (active != null)
-                    ? "SUPPLIER MENU (Active: " + active.getId() + " - " + active.getName() + ")"
-                    : "SUPPLIER MENU (Active: None - Add a supplier first)";
+            String myId = currentUser.getSupplierId();
+            Supplier mine = (myId == null) ? null : platform.findById(myId);
+            if (mine == null && myId != null) {
+                platform.linkUserToSupplier(currentUser, null);
+            }
+            if (mine != null) {
+                showExpiryHints(platform, Collections.singletonList(mine));
+            }
+            String title = (mine != null)
+                    ? "SUPPLIER MENU (" + mine.getId() + " - " + mine.getName() + ")"
+                    : "SUPPLIER MENU (No Profile Linked Yet)";
             printHeader(title);
-            System.out.println("  [1] Switch Active Supplier");
-            System.out.println("  [2] Add New Supplier");
-            System.out.println("  [3] Update Active Supplier");
-            System.out.println("  [4] Delete a Supplier");
-            System.out.println("  [5] Submit Claim + Proof Document");
-            System.out.println("  [6] View Active Expiry Timers");
-            System.out.println("  [7] Renew Expiring / Expired Claim");
+            System.out.println("  [1] " + (mine == null ? "Create My Supplier Profile" : "View My Supplier Profile"));
+            System.out.println("  [2] Update Profile & Submit Claim");
+            System.out.println("  [3] View Active Expiry Timers");
+            System.out.println("  [4] Renew Expiring / Expired Claim");
+            System.out.println("  [5] View My Submissions & History");
+            System.out.println("  [6] Delete My Supplier Profile");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-7]", -1);
+            int ch = readInt(sc, "Choice [0-6]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
             if (ch == 1) {
-                Supplier picked = pickSupplier(sc, platform, "Select active supplier");
-                if (picked != null) {
-                    activeId = picked.getId();
-                    System.out.println("  Switched to " + picked.getId() + " (" + picked.getName() + ").");
+                if (mine == null) {
+                    String name = readLine(sc, "Supplier name");
+                    if (name == null) break;
+                    String city = readLine(sc, "City");
+                    if (city == null) break;
+                    String category = readLine(sc, "Category");
+                    if (category == null) break;
+                    int cap = readInt(sc, "Monthly capacity (units)", -1);
+                    if (cap == -2) break;
+                    int moq = readInt(sc, "Minimum order qty (MOQ)", -1);
+                    if (moq == -2) break;
+                    String lead = readLine(sc, "Lead time [14 days]");
+                    if (lead == null) break;
+                    try {
+                        Supplier created = platform.addSupplier(name, city, category, cap, moq, lead);
+                        platform.linkUserToSupplier(currentUser, created.getId());
+                        saveCsv(platform);
+                        logAction("Created supplier profile " + created.getId() + " (" + created.getName()
+                                + ") for " + currentUser.getEmail());
+                        System.out.println("  Created and linked " + created.getId() + ": " + created.getName()
+                                + " (saved to " + CSV_FILE.getPath() + ").");
+                    } catch (SupifyException e) {
+                        System.out.println("  [ERROR] " + e.getMessage());
+                    }
+                } else {
+                    List<Claim> myClaims = platform.getClaimsForSupplier(mine.getId());
+                    int activeAtts = 0;
+                    for (Claim c : myClaims) {
+                        if (platform.getActiveAttestationForClaim(c.getId()) != null) {
+                            activeAtts++;
+                        }
+                    }
+                    System.out.println("\n--- My Supplier Profile ---");
+                    System.out.println("  " + mine);
+                    System.out.println("  Capacity : " + mine.getCapacityPerMonth() + "/mo | MOQ: "
+                            + mine.getMoq() + " | Lead: " + mine.getLeadTime());
+                    System.out.println("  Claims   : " + myClaims.size() + " submitted (" + activeAtts + " active attestations)");
                 }
             } else if (ch == 2) {
-                String name = readLine(sc, "Supplier name");
-                if (name == null) break;
-                String city = readLine(sc, "City");
-                if (city == null) break;
-                String category = readLine(sc, "Category");
-                if (category == null) break;
-                int cap = readInt(sc, "Monthly capacity (units)", -1);
-                if (cap == -2) break;
-                int moq = readInt(sc, "Minimum order qty (MOQ)", -1);
-                if (moq == -2) break;
-                String lead = readLine(sc, "Lead time [14 days]");
-                if (lead == null) break;
-                try {
-                    Supplier created = platform.addSupplier(name, city, category, cap, moq, lead);
-                    activeId = created.getId();
-                    saveCsv(platform);
-                    logAction("Added supplier " + created.getId() + " (" + created.getName() + ")");
-                    System.out.println("  Added " + created.getId() + ": " + created.getName()
-                            + " (saved to " + CSV_FILE.getPath() + ").");
-                } catch (SupifyException e) {
-                    System.out.println("  [ERROR] " + e.getMessage());
-                }
-            } else if (ch == 3) {
-                if (active == null) {
-                    System.out.println("  No active supplier selected.");
+                if (mine == null) {
+                    System.out.println("  Please create your supplier profile via [1] first.");
                     continue;
                 }
-                String name = readLine(sc, "Name [" + active.getName() + "] (ENTER to keep)");
+                updateProfileAndSubmitClaim(sc, platform, mine);
+            } else if (ch == 3) {
+                if (mine == null) {
+                    System.out.println("  Please create your supplier profile via [1] first.");
+                    continue;
+                }
+                System.out.println("\n  Active Timers for " + mine.getId() + ":");
+                int count = 0;
+                for (Claim c : platform.getClaimsForSupplier(mine.getId())) {
+                    Attestation a = platform.getActiveAttestationForClaim(c.getId());
+                    if (a != null) {
+                        System.out.println("  - " + c.getLabel() + " -> " + a.getState()
+                                + " via " + a.getMethod() + " (verified " + formatTime(a)
+                                + ", valid until " + formatTimestamp(a.getValidUntil())
+                                + ", " + a.secondsLeft() + "s left)");
+                        count++;
+                    }
+                }
+                if (count == 0) {
+                    System.out.println("  (No active attestations found.)");
+                }
+            } else if (ch == 4) {
+                if (mine == null) {
+                    System.out.println("  Please create your supplier profile via [1] first.");
+                    continue;
+                }
+                renewClaim(sc, platform, mine);
+            } else if (ch == 5) {
+                if (mine == null) {
+                    System.out.println("  Please create your supplier profile via [1] first.");
+                    continue;
+                }
+                viewMySubmissions(platform, mine);
+            } else if (ch == 6) {
+                if (mine == null) {
+                    System.out.println("  No supplier profile to delete.");
+                    continue;
+                }
+                String confirm = readLine(sc, "Delete your profile " + mine.getId() + " (" + mine.getName() + ")? (Y/N) [N]");
+                if (confirm == null) break;
+                if (confirm.equalsIgnoreCase("Y")) {
+                    if (platform.deleteSupplier(mine.getId())) {
+                        platform.linkUserToSupplier(currentUser, null);
+                        saveCsv(platform);
+                        logAction("Deleted own supplier profile " + mine.getId() + " (" + mine.getName() + ")");
+                        System.out.println("  Deleted your supplier profile " + mine.getId() + ".");
+                    }
+                } else {
+                    System.out.println("  Delete cancelled.");
+                }
+            } else {
+                System.out.println("  Invalid option.");
+            }
+        }
+    }
+
+    private static void updateProfileAndSubmitClaim(Scanner sc, SupifyPlatform platform, Supplier mine) {
+        while (true) {
+            System.out.println("\n--- Update Profile & Submit Claim (" + mine.getId() + " - " + mine.getName() + ") ---");
+            System.out.println("  [1] Edit Profile Details (Name, City, Category, Capacity, MOQ, Lead Time)");
+            System.out.println("  [2] Submit Claim + Proof Document");
+            System.out.println("  [0] Back");
+
+            int sub = readInt(sc, "Choice [0-2]", -1);
+            if (sub == -2 || sub == 0) {
+                break;
+            }
+            if (sub == 1) {
+                String name = readLine(sc, "Name [" + mine.getName() + "] (ENTER to keep)");
                 if (name == null) break;
-                String city = readLine(sc, "City [" + active.getCity() + "] (ENTER to keep)");
+                String city = readLine(sc, "City [" + mine.getCity() + "] (ENTER to keep)");
                 if (city == null) break;
-                String cat = readLine(sc, "Category [" + active.getCategory() + "] (ENTER to keep)");
+                String cat = readLine(sc, "Category [" + mine.getCategory() + "] (ENTER to keep)");
                 if (cat == null) break;
-                int cap = readIntOrKeep(sc, "Capacity [" + active.getCapacityPerMonth() + "] (ENTER to keep)");
+                int cap = readIntOrKeep(sc, "Capacity [" + mine.getCapacityPerMonth() + "] (ENTER to keep)");
                 if (cap == -2) break;
-                int moq = readIntOrKeep(sc, "MOQ [" + active.getMoq() + "] (ENTER to keep)");
+                int moq = readIntOrKeep(sc, "MOQ [" + mine.getMoq() + "] (ENTER to keep)");
                 if (moq == -2) break;
-                String lead = readLine(sc, "Lead time [" + active.getLeadTime() + "] (ENTER to keep)");
+                String lead = readLine(sc, "Lead time [" + mine.getLeadTime() + "] (ENTER to keep)");
                 if (lead == null) break;
                 try {
-                    Supplier updated = platform.updateSupplier(active.getId(), name, city, cat, cap, moq, lead);
+                    Supplier updated = platform.updateSupplier(mine.getId(), name, city, cat, cap, moq, lead);
                     saveCsv(platform);
                     logAction("Updated supplier " + updated.getId() + " (" + updated.getName() + ")");
                     System.out.println("  Updated: " + updated);
                 } catch (SupifyException e) {
                     System.out.println("  [ERROR] " + e.getMessage());
                 }
-            } else if (ch == 4) {
-                Supplier target = pickSupplier(sc, platform, "Select supplier to delete");
-                if (target == null) continue;
-                String confirm = readLine(sc, "Delete " + target.getId() + " (" + target.getName() + ")? (Y/N) [N]");
-                if (confirm == null) break;
-                if (confirm.equalsIgnoreCase("Y")) {
-                    if (platform.deleteSupplier(target.getId())) {
-                        saveCsv(platform);
-                        logAction("Deleted supplier " + target.getId() + " (" + target.getName() + ")");
-                        System.out.println("  Deleted " + target.getId() + ".");
-                        if (target.getId().equals(activeId)) {
-                            activeId = null;
-                        }
-                    }
-                } else {
-                    System.out.println("  Delete cancelled.");
-                }
-            } else if (ch == 5) {
-                if (active == null) {
-                    System.out.println("  Please add or select a supplier first.");
-                    continue;
-                }
+            } else if (sub == 2) {
                 String label = readLine(sc, "Claim title (e.g. ISO 14001)");
                 if (label == null) break;
                 String pillar = readLine(sc, "Pillar [IDENTITY / LEGAL / QUALITY / CAPABILITY]");
@@ -314,7 +382,7 @@ public class Main {
                 String val = readLine(sc, "Certificate / value");
                 if (val == null) break;
                 String claimTypeKey = label.toLowerCase().replace(" ", "_");
-                Claim duplicate = platform.findDuplicateClaim(active.getId(), claimTypeKey, val);
+                Claim duplicate = platform.findDuplicateClaim(mine.getId(), claimTypeKey, val);
                 if (duplicate != null) {
                     System.out.println("  [WARN] This matches existing claim " + duplicate.getId()
                             + " (" + duplicate.getLabel() + ").");
@@ -347,40 +415,68 @@ public class Main {
                     }
                 }
                 try {
-                    Claim c = platform.submitClaim(active.getId(), claimTypeKey,
+                    Claim c = platform.submitClaim(mine.getId(), claimTypeKey,
                             label, pillar, val, label + " Proof", "PDF", storedPath);
-                    logAction("Submitted claim " + c.getId() + " for " + active.getId() + " (" + storedPath + ")");
-                    System.out.println("  Submitted " + c.getId() + " with proof (" + storedPath + ") for verifier review.");
+                    logAction("Submitted claim " + c.getId() + " for " + mine.getId() + " (" + storedPath + ")");
+                    System.out.println("  Submitted " + c.getId() + " at " + formatTimestamp(c.getSubmittedAt())
+                            + " with proof (" + storedPath + ") for verifier review.");
                 } catch (SupifyException e) {
                     System.out.println("  [ERROR] " + e.getMessage());
                 }
-            } else if (ch == 6) {
-                if (active == null) {
-                    System.out.println("  No active supplier selected.");
-                    continue;
-                }
-                System.out.println("\n  Active Timers for " + active.getId() + ":");
-                int count = 0;
-                for (Claim c : platform.getClaimsForSupplier(active.getId())) {
-                    Attestation a = platform.getActiveAttestationForClaim(c.getId());
-                    if (a != null) {
-                        System.out.println("  - " + c.getLabel() + " -> " + a.getState()
-                                + " via " + a.getMethod() + " (verified " + formatTime(a)
-                                + ", " + a.secondsLeft() + "s left)");
-                        count++;
-                    }
-                }
-                if (count == 0) {
-                    System.out.println("  (No active attestations found.)");
-                }
-            } else if (ch == 7) {
-                if (active == null) {
-                    System.out.println("  Please add or select a supplier first.");
-                    continue;
-                }
-                renewClaim(sc, platform, active);
             } else {
                 System.out.println("  Invalid option.");
+            }
+        }
+    }
+
+    private static void viewMySubmissions(SupifyPlatform platform, Supplier supplier) {
+        List<Claim> claims = platform.getClaimsForSupplier(supplier.getId());
+        if (claims.isEmpty()) {
+            System.out.println("\n  (No claims submitted yet for " + supplier.getId() + ".)");
+            return;
+        }
+        claims.sort((a, b) -> {
+            int cmp = b.getSubmittedAt().compareTo(a.getSubmittedAt());
+            return (cmp != 0) ? cmp : b.getId().compareTo(a.getId());
+        });
+        System.out.println("\n--- My Submissions & Verification History (" + supplier.getId() + " - " + supplier.getName() + ") ---");
+        for (Claim c : claims) {
+            String renewalTag = (c.getPreviousClaimId() == null) ? "" : " | Renewal of: " + c.getPreviousClaimId();
+            System.out.println("  - " + c.getId() + " | [" + c.getPillar() + "] " + c.getLabel()
+                    + " = " + c.getValue() + " | Status: " + c.getStatus());
+            System.out.println("      Submitted : " + formatTimestamp(c.getSubmittedAt()) + renewalTag);
+
+            List<Evidence> evs = platform.getEvidenceForClaim(c.getId());
+            if (evs.isEmpty()) {
+                System.out.println("      Proof     : [None attached]");
+            } else {
+                for (Evidence e : evs) {
+                    System.out.println("      Proof     : " + e + " | Uploaded: " + formatTimestamp(e.getUploadedAt()));
+                }
+            }
+
+            List<VerificationCheck> chks = platform.getChecksForClaim(c.getId());
+            if (chks.isEmpty()) {
+                System.out.println("      Check     : [Pending verifier review]");
+            } else {
+                for (VerificationCheck chk : chks) {
+                    System.out.println("      Check     : " + chk.getId() + " | " + chk.getOutcome()
+                            + " via " + chk.getMethod() + " by " + chk.getVerifierName()
+                            + " | Checked: " + formatTimestamp(chk.getCheckedAt())
+                            + " | Note: " + chk.getNote());
+                }
+            }
+
+            List<Attestation> atts = platform.getAttestationsForClaim(c.getId());
+            if (atts.isEmpty()) {
+                System.out.println("      Attest    : [No attestation issued yet]");
+            } else {
+                for (Attestation a : atts) {
+                    String extra = "ACTIVE".equals(a.getState()) ? (" (" + a.secondsLeft() + "s left)") : "";
+                    System.out.println("      Attest    : " + a.getId() + " [" + a.getState() + "] via " + a.getMethod()
+                            + " | Verified: " + formatTimestamp(a.getVerifiedAt())
+                            + " | Valid Until: " + formatTimestamp(a.getValidUntil()) + extra);
+                }
             }
         }
     }
@@ -563,6 +659,7 @@ public class Main {
 
         System.out.println("\n  " + s + " | Cap: " + s.getCapacityPerMonth()
                 + "/mo | MOQ: " + s.getMoq() + " | Lead: " + s.getLeadTime());
+        showExpiryHints(platform, Collections.singletonList(s));
         List<Claim> claims = platform.getClaimsForSupplier(s.getId());
         if (claims.isEmpty()) {
             System.out.println("  [UNVERIFIED - No claims submitted yet]");
@@ -635,21 +732,6 @@ public class Main {
         }
     }
 
-    private static String resolveActiveSupplier(SupifyPlatform platform, String currentId) {
-        if (currentId != null && platform.findById(currentId) != null) {
-            return currentId;
-        }
-        if (platform.findById("SUP-1") != null) {
-            return "SUP-1";
-        }
-        List<Supplier> all = platform.findAll();
-        if (all.isEmpty()) {
-            return null;
-        }
-        all.sort((a, b) -> a.getId().compareTo(b.getId()));
-        return all.get(0).getId();
-    }
-
     private static Supplier pickSupplier(Scanner sc, SupifyPlatform platform, String label) {
         List<Supplier> all = platform.findAll();
         if (all.isEmpty()) {
@@ -696,6 +778,16 @@ public class Main {
         }
     }
 
+    private static void showExpiryHints(SupifyPlatform platform, List<Supplier> targets) {
+        List<String> hints = platform.getExpiryHintsForSuppliers(targets);
+        if (!hints.isEmpty()) {
+            System.out.println();
+            for (String hint : hints) {
+                System.out.println("  [HINT] " + hint);
+            }
+        }
+    }
+
     private static void saveCsv(SupifyPlatform platform) {
         try {
             FileHelper.exportToCsv(CSV_FILE, platform.findAll());
@@ -713,7 +805,11 @@ public class Main {
     }
 
     private static String formatTime(Attestation a) {
-        return a.getVerifiedAt().toString().substring(0, 19).replace('T', ' ');
+        return formatTimestamp(a.getVerifiedAt());
+    }
+
+    private static String formatTimestamp(LocalDateTime dt) {
+        return (dt == null) ? "N/A" : dt.format(TS_FMT);
     }
 
     private static String readLine(Scanner sc, String prompt) {

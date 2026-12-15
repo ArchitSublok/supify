@@ -122,11 +122,12 @@ public class FileHelper {
     public static void saveUsers(File file, Collection<User> users) throws IOException {
         ensureParentDir(file);
         try (BufferedWriter bw = new BufferedWriter(new FileWriter(file))) {
-            bw.write("name,email,password,role");
+            bw.write("name,email,password,role,supplierId");
             bw.newLine();
             for (User u : users) {
                 bw.write(clean(u.getName()) + "," + clean(u.getEmail()) + ","
-                        + clean(u.getPassword()) + "," + clean(u.getRole()));
+                        + clean(u.getPassword()) + "," + clean(u.getRole()) + ","
+                        + clean(u.getSupplierId()));
                 bw.newLine();
             }
         }
@@ -143,7 +144,8 @@ public class FileHelper {
             while ((line = br.readLine()) != null) {
                 String[] p = line.split(",");
                 if (p.length >= 4 && !p[1].trim().isEmpty()) {
-                    loaded.add(new User(p[0].trim(), p[1].trim().toLowerCase(), p[2].trim(), p[3].trim().toUpperCase()));
+                    String supId = (p.length >= 5 && !p[4].trim().isEmpty()) ? p[4].trim() : null;
+                    loaded.add(new User(p[0].trim(), p[1].trim().toLowerCase(), p[2].trim(), p[3].trim().toUpperCase(), supId));
                 }
             }
         }

@@ -101,8 +101,11 @@ public class TestApp {
         check("3. 4-Layer Spine (Claim -> Evidence -> Check -> Attestation)",
                 pendingFirst && "PASS".equals(chk1.getOutcome()) && "PASS".equals(chk2.getOutcome())
                         && sup.getTrustBand() == TrustBand.VERIFIED
+                        && c1.getSubmittedAt() != null
                         && platform.getEvidenceForClaim(c1.getId()).size() == 1
-                        && platform.getChecksForClaim(c1.getId()).size() == 1);
+                        && platform.getEvidenceForClaim(c1.getId()).get(0).getUploadedAt() != null
+                        && platform.getChecksForClaim(c1.getId()).size() == 1
+                        && platform.getAttestationsForClaim(c1.getId()).size() == 1);
     }
 
     private static void testTrustCapping() throws Exception {
@@ -180,7 +183,9 @@ public class TestApp {
                 isDaemon && "EXPIRED".equals(c.getStatus())
                         && platform.getActiveAttestationForClaim(c.getId()) == null
                         && sup.getTrustBand() == TrustBand.UNVERIFIED
-                        && !platform.getAndClearAlerts().isEmpty());
+                        && !platform.getAndClearAlerts().isEmpty()
+                        && !platform.getExpiryHintsForSupplier("SUP-T3").isEmpty()
+                        && platform.getExpiryHintsForSupplier("SUP-OTHER").isEmpty());
     }
 
     private static void testFileHelper() throws Exception {
@@ -281,6 +286,9 @@ public class TestApp {
             try { platform.login("nobody@gmail.com", "buyer1234"); } catch (SupifyException e) { rejectedUnknown = true; }
 
             User created = platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER");
+            User newSup = platform.register("New Sup", "newsup@gmail.com", "pass1234", "SUPPLIER");
+            boolean unlinkedInitially = newSup.getSupplierId() == null;
+            platform.linkUserToSupplier(newSup, "SUP-99");
             try { platform.register("Vishal", "newbuyer@gmail.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedDuplicate = true; }
             try { platform.register("Fake", "fakever@gmail.com", "pass1234", "VERIFIER"); } catch (SupifyException e) { rejectedVerifierSignup = true; }
             try { platform.register("Bob", "bob@yahoo.com", "pass1234", "BUYER"); } catch (SupifyException e) { rejectedNonGmail = true; }
@@ -288,13 +296,17 @@ public class TestApp {
             SupifyPlatform restarted = new SupifyPlatform();
             restarted.loadUsers(tempUsers);
             User relogged = restarted.login("newbuyer@gmail.com", "pass1234");
+            User reloggedSup = restarted.login("newsup@gmail.com", "pass1234");
 
             check("11. Email/Password Login, Create Account & Restart Persistence",
                     "BUYER".equals(buyer.getRole())
                             && "SUPPLIER".equals(supplier.getRole())
+                            && "SUP-1".equals(supplier.getSupplierId())
                             && "VERIFIER".equals(verifier.getRole())
                             && "Vishal".equals(relogged.getName())
                             && created.getEmail().equals(relogged.getEmail())
+                            && unlinkedInitially
+                            && "SUP-99".equals(reloggedSup.getSupplierId())
                             && rejectedWrongPass && rejectedUnknown
                             && rejectedDuplicate && rejectedVerifierSignup && rejectedNonGmail);
         } finally {

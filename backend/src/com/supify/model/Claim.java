@@ -1,5 +1,7 @@
 package com.supify.model;
 
+import java.time.LocalDateTime;
+
 // Layer 1: claim submitted by a supplier
 public class Claim {
     private final String id;
@@ -9,15 +11,22 @@ public class Claim {
     private final String pillar;
     private final String value;
     private final String previousClaimId;
+    private final LocalDateTime submittedAt;
     private String status;
 
     public Claim(String id, String supplierId, String claimTypeKey,
                  String label, String pillar, String value) {
-        this(id, supplierId, claimTypeKey, label, pillar, value, null);
+        this(id, supplierId, claimTypeKey, label, pillar, value, null, LocalDateTime.now());
     }
 
     public Claim(String id, String supplierId, String claimTypeKey,
                  String label, String pillar, String value, String previousClaimId) {
+        this(id, supplierId, claimTypeKey, label, pillar, value, previousClaimId, LocalDateTime.now());
+    }
+
+    public Claim(String id, String supplierId, String claimTypeKey,
+                 String label, String pillar, String value, String previousClaimId,
+                 LocalDateTime submittedAt) {
         this.id = id;
         this.supplierId = supplierId;
         this.claimTypeKey = claimTypeKey;
@@ -25,6 +34,7 @@ public class Claim {
         this.pillar = pillar;
         this.value = value;
         this.previousClaimId = previousClaimId;
+        this.submittedAt = (submittedAt != null) ? submittedAt : LocalDateTime.now();
         this.status = "SUBMITTED";
     }
 
@@ -35,6 +45,7 @@ public class Claim {
     public String getPillar() { return pillar; }
     public String getValue() { return value; }
     public String getPreviousClaimId() { return previousClaimId; }
+    public LocalDateTime getSubmittedAt() { return submittedAt; }
     public synchronized String getStatus() { return status; }
 
     public synchronized void setStatus(String status) {

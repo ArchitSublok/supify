@@ -52,9 +52,11 @@ public class DbHelper {
         try (PreparedStatement ps = c.prepareStatement("SELECT * FROM claim ORDER BY id");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                Timestamp ts = rs.getTimestamp("created_at");
                 Claim clm = new Claim(rs.getString("id"), rs.getString("supplier_id"),
                         rs.getString("claim_type_key"), rs.getString("label"),
-                        rs.getString("pillar"), rs.getString("asserted_value"));
+                        rs.getString("pillar"), rs.getString("asserted_value"),
+                        null, ts != null ? ts.toLocalDateTime() : LocalDateTime.now());
                 clm.setStatus(rs.getString("status"));
                 list.add(clm);
             }
@@ -67,8 +69,10 @@ public class DbHelper {
         try (PreparedStatement ps = c.prepareStatement("SELECT * FROM evidence ORDER BY id");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                Timestamp ts = rs.getTimestamp("created_at");
                 list.add(new Evidence(rs.getString("id"), rs.getString("claim_id"),
-                        rs.getString("title"), rs.getString("kind"), rs.getString("storage_ref")));
+                        rs.getString("title"), rs.getString("kind"), rs.getString("storage_ref"),
+                        ts != null ? ts.toLocalDateTime() : LocalDateTime.now()));
             }
         }
         return list;

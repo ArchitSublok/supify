@@ -42,7 +42,7 @@ public class SupifyPlatform {
     public SupifyPlatform() {
         // shortcut: hardcoded demo accounts (plaintext); move to a hashed users table before real deployment
         users.put("buyer@gmail.com", new User("testbuyer", "buyer@gmail.com", "buyer1234", "BUYER"));
-        users.put("supplier@gmail.com", new User("testsupplier", "supplier@gmail.com", "supplier1234", "SUPPLIER"));
+        users.put("supplier@gmail.com", new User("testsupplier", "supplier@gmail.com", "supplier1234", "SUPPLIER", "SUP-1"));
         users.put("verifier@gmail.com", new User("testverifier", "verifier@gmail.com", "verifier1234", "VERIFIER"));
     }
 
@@ -50,9 +50,27 @@ public class SupifyPlatform {
         this.usersFile = file;
         try {
             for (User u : FileHelper.loadUsers(file)) {
-                users.put(u.getEmail().toLowerCase(), u);
+                String email = u.getEmail().toLowerCase();
+                if ("supplier@gmail.com".equals(email) && u.getSupplierId() == null) {
+                    u.setSupplierId("SUP-1");
+                }
+                users.put(email, u);
             }
         } catch (IOException ignored) {
+        }
+    }
+
+    public synchronized void linkUserToSupplier(User user, String supplierId) {
+        if (user == null) {
+            return;
+        }
+        user.setSupplierId(supplierId);
+        if (usersFile != null) {
+            try {
+                FileHelper.saveUsers(usersFile, users.values());
+            } catch (IOException e) {
+                System.err.println("Could not save user link: " + e.getMessage());
+            }
         }
     }
 
@@ -449,6 +467,17 @@ public class SupifyPlatform {
         return null;
     }
 
+    public synchronized List<Attestation> getAttestationsForClaim(String claimId) {
+        List<Attestation> result = new ArrayList<>();
+        for (Attestation a : attestations.values()) {
+            if (a.getClaimId().equals(claimId)) {
+                result.add(a);
+            }
+        }
+        result.sort((a, b) -> a.getVerifiedAt().compareTo(b.getVerifiedAt()));
+        return result;
+    }
+
     public synchronized List<Claim> getRenewalCandidates(String supplierId, int days) {
         List<Claim> result = new ArrayList<>();
         LocalDateTime cutoff = LocalDateTime.now().plusDays(Math.max(0, days));
@@ -781,5 +810,38 @@ public class SupifyPlatform {
         List<String> copy = new ArrayList<>(alerts);
         alerts.clear();
         return copy;
+    }
+
+    public synchronized List<String> getExpiryHintsForSupplier(String supplierId) {
+        List<String> hints = new ArrayList<>();
+        if (supplierId == null) {
+            return hints;
+        }
+        for (Attestation att : attestations.values()) {
+            if (!"EXPIRED".equals(att.getState())) {
+                continue;
+            }
+            Claim claim = claims.get(att.getClaimId());
+            if (claim != null && supplierId.equals(claim.getSupplierId())) {
+                hints.add("Attestation " + att.getId() + " expired for '"
+                        + claim.getLabel() + "' (" + claim.getSupplierId() + ")");
+            }
+        }
+        return hints;
+    }
+
+    public synchronized List<String> getExpiryHintsForSuppliers(List<Supplier> targets) {
+        List<String> hints = new ArrayList<>();
+        if (targets == null) {
+            return hints;
+        }
+        List<String> seenIds = new ArrayList<>();
+        for (Supplier s : targets) {
+            if (s != null && !seenIds.contains(s.getId())) {
+                seenIds.add(s.getId());
+                hints.addAll(getExpiryHintsForSupplier(s.getId()));
+            }
+        }
+        return hints;
     }
 }
