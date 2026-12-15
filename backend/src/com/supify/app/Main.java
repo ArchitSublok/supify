@@ -425,30 +425,45 @@ public class Main {
         while (true) {
             showAlerts(platform);
             printHeader("VERIFIER MENU");
-            System.out.println("  [1] View Pending Claims");
-            System.out.println("  [2] Approve or Reject Claim");
+            System.out.println("  [1] View Pending Claims (All)");
+            System.out.println("  [2] Filter Pending Claims (Supplier / Pillar / Renewals)");
+            System.out.println("  [3] Approve or Reject Claim");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-2]", -1);
+            int ch = readInt(sc, "Choice [0-3]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
-            List<Claim> pending = platform.getPendingClaims();
             if (ch == 1) {
-                if (pending.isEmpty()) {
-                    System.out.println("  No pending claims.");
-                } else {
-                    for (Claim c : pending) {
-                        System.out.println("  - " + c + " | Supplier: " + c.getSupplierId());
-                        for (Evidence e : platform.getEvidenceForClaim(c.getId())) {
-                            System.out.println("      Proof: " + e);
-                        }
-                    }
-                }
+                printPendingClaims(platform, platform.getPendingClaims());
             } else if (ch == 2) {
-                reviewClaim(sc, platform, pending);
+                String supId = readLine(sc, "Supplier ID (ENTER for all)");
+                if (supId == null) break;
+                String pillar = readLine(sc, "Pillar [IDENTITY/LEGAL/QUALITY/CAPABILITY] (ENTER for all)");
+                if (pillar == null) break;
+                String renewalAns = readLine(sc, "Renewals only? (Y/N) [N]");
+                if (renewalAns == null) break;
+
+                boolean renewalsOnly = renewalAns.equalsIgnoreCase("Y");
+                List<Claim> filtered = platform.filterPendingClaims(supId, pillar, renewalsOnly);
+                printPendingClaims(platform, filtered);
+            } else if (ch == 3) {
+                reviewClaim(sc, platform, platform.getPendingClaims());
             } else {
                 System.out.println("  Invalid option.");
+            }
+        }
+    }
+
+    private static void printPendingClaims(SupifyPlatform platform, List<Claim> pending) {
+        if (pending.isEmpty()) {
+            System.out.println("  No matching pending claims.");
+            return;
+        }
+        for (Claim c : pending) {
+            System.out.println("  - " + c + " | Supplier: " + c.getSupplierId());
+            for (Evidence e : platform.getEvidenceForClaim(c.getId())) {
+                System.out.println("      Proof: " + e);
             }
         }
     }

@@ -400,6 +400,23 @@ public class SupifyPlatform {
         return result;
     }
 
+    // Filters pending claims by supplier, pillar, and renewal status
+    public synchronized List<Claim> filterPendingClaims(String supplierId, String pillar, boolean renewalsOnly) {
+        List<Claim> result = new ArrayList<>();
+        for (Claim c : getPendingClaims()) {
+            boolean matchesSupplier = supplierId == null || supplierId.trim().isEmpty()
+                    || c.getSupplierId().equalsIgnoreCase(supplierId.trim());
+            boolean matchesPillar = pillar == null || pillar.trim().isEmpty()
+                    || c.getPillar().equalsIgnoreCase(pillar.trim());
+            boolean matchesRenewal = !renewalsOnly || c.getPreviousClaimId() != null;
+
+            if (matchesSupplier && matchesPillar && matchesRenewal) {
+                result.add(c);
+            }
+        }
+        return result;
+    }
+
     public synchronized List<Evidence> getEvidenceForClaim(String claimId) {
         List<Evidence> result = new ArrayList<>();
         for (Evidence e : evidences) {
