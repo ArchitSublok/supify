@@ -2,7 +2,6 @@ package com.supify.model;
 
 import java.time.LocalDateTime;
 
-// Layer 3: verifier decision record (final so fields cannot be changed later)
 public final class VerificationCheck {
     private final String id;
     private final String claimId;

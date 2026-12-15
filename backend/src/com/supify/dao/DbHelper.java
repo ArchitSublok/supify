@@ -17,19 +17,19 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-// Minimal JDBC helper for the 5 existing MySQL tables (supplier, claim, evidence, verification_check, attestation)
 public class DbHelper {
     private static final String URL = env("SUPIFY_DB_URL", "jdbc:mysql://localhost:3306/supify");
     private static final String USER = env("SUPIFY_DB_USER", "root");
     private static final String PASS = env("SUPIFY_DB_PASSWORD", "");
 
-    // shortcut: uses DriverManager per call (no pool); fine for single-user CLI, add HikariCP if serving concurrent HTTP traffic
-    public static Connection getConnection() throws SQLException {
-        DriverManager.setLoginTimeout(3);
-        return DriverManager.getConnection(URL, USER, PASS);
+    private interface SqlWork<T> {
+        T run(Connection c) throws SQLException;
     }
 
-    // --- Read all 5 tables (reusing one Connection on startup) ---
+    public static Connection getConnection() throws SQLException {
+        DriverManager.setLoginTimeout(1);
+        return DriverManager.getConnection(URL, USER, PASS);
+    }
 
     public static List<Supplier> findAllSuppliers(Connection c) throws SQLException {
         List<Supplier> list = new ArrayList<>();
@@ -109,8 +109,6 @@ public class DbHelper {
         return list;
     }
 
-    // --- Write operations ---
-
     public static void insertSupplier(Supplier s) throws SQLException {
         try (Connection c = getConnection()) {
             exec(c, "INSERT INTO supplier (id, name, city, category, capacity_per_month, moq, lead_time, trust_band, trust_score) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -135,71 +133,58 @@ public class DbHelper {
     }
 
     public static boolean deleteSupplier(String supplierId) throws SQLException {
-        // Delete attestations first because attestation.source_check_id has ON DELETE RESTRICT
-        try (Connection c = getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                exec(c, "DELETE FROM attestation WHERE claim_id IN (SELECT id FROM claim WHERE supplier_id=?)", supplierId);
-                int rows = exec(c, "DELETE FROM supplier WHERE id=?", supplierId);
-                c.commit();
-                return rows > 0;
-            } catch (SQLException e) {
-                c.rollback();
-                throw e;
-            }
-        }
+        return inTransaction(c -> {
+            exec(c, "DELETE FROM attestation WHERE claim_id IN (SELECT id FROM claim WHERE supplier_id=?)", supplierId);
+            return exec(c, "DELETE FROM supplier WHERE id=?", supplierId) > 0;
+        });
     }
 
     public static void saveClaimWithEvidence(Claim claim, Evidence ev) throws SQLException {
-        try (Connection c = getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                exec(c, "INSERT INTO claim (id, supplier_id, claim_type_key, label, pillar, asserted_value, status) VALUES (?,?,?,?,?,?,?)",
-                        claim.getId(), claim.getSupplierId(), claim.getClaimTypeKey(), claim.getLabel(),
-                        claim.getPillar(), claim.getValue(), claim.getStatus());
-                if (ev != null) {
-                    exec(c, "INSERT INTO evidence (id, claim_id, title, kind, storage_ref) VALUES (?,?,?,?,?)",
-                            ev.getId(), ev.getClaimId(), ev.getTitle(), ev.getDocType(), ev.getFilePath());
-                }
-                c.commit();
-            } catch (SQLException e) {
-                c.rollback();
-                throw e;
+        inTransaction(c -> {
+            exec(c, "INSERT INTO claim (id, supplier_id, claim_type_key, label, pillar, asserted_value, status) VALUES (?,?,?,?,?,?,?)",
+                    claim.getId(), claim.getSupplierId(), claim.getClaimTypeKey(), claim.getLabel(),
+                    claim.getPillar(), claim.getValue(), claim.getStatus());
+            if (ev != null) {
+                exec(c, "INSERT INTO evidence (id, claim_id, title, kind, storage_ref) VALUES (?,?,?,?,?)",
+                        ev.getId(), ev.getClaimId(), ev.getTitle(), ev.getDocType(), ev.getFilePath());
             }
-        }
+            return null;
+        });
     }
 
     public static void saveVerification(VerificationCheck chk, Attestation att,
                                         String issuedBy, String newStatus) throws SQLException {
-        try (Connection c = getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                exec(c, "INSERT INTO verification_check (id, claim_id, method, outcome, performed_by, rationale, performed_at) VALUES (?,?,?,?,?,?,?)",
-                        chk.getId(), chk.getClaimId(), chk.getMethod().name(), chk.getOutcome(),
-                        chk.getVerifierName(), chk.getNote(), Timestamp.valueOf(chk.getCheckedAt()));
-                if (att != null) {
-                    exec(c, "INSERT INTO attestation (id, claim_id, source_check_id, method, verified_at, valid_until, state, issued_by) VALUES (?,?,?,?,?,?,?,?)",
-                            att.getId(), att.getClaimId(), att.getCheckId(), att.getMethod().name(),
-                            Timestamp.valueOf(att.getVerifiedAt()),
-                            att.getValidUntil() != null ? Timestamp.valueOf(att.getValidUntil()) : null,
-                            att.getState(), issuedBy != null ? issuedBy : "Verifier-01");
-                }
-                exec(c, "UPDATE claim SET status=? WHERE id=?", newStatus, chk.getClaimId());
-                c.commit();
-            } catch (SQLException e) {
-                c.rollback();
-                throw e;
+        inTransaction(c -> {
+            exec(c, "INSERT INTO verification_check (id, claim_id, method, outcome, performed_by, rationale, performed_at) VALUES (?,?,?,?,?,?,?)",
+                    chk.getId(), chk.getClaimId(), chk.getMethod().name(), chk.getOutcome(),
+                    chk.getVerifierName(), chk.getNote(), Timestamp.valueOf(chk.getCheckedAt()));
+            if (att != null) {
+                exec(c, "INSERT INTO attestation (id, claim_id, source_check_id, method, verified_at, valid_until, state, issued_by) VALUES (?,?,?,?,?,?,?,?)",
+                        att.getId(), att.getClaimId(), att.getCheckId(), att.getMethod().name(),
+                        Timestamp.valueOf(att.getVerifiedAt()),
+                        att.getValidUntil() != null ? Timestamp.valueOf(att.getValidUntil()) : null,
+                        att.getState(), issuedBy != null ? issuedBy : "Verifier-01");
             }
-        }
+            exec(c, "UPDATE claim SET status=? WHERE id=?", newStatus, chk.getClaimId());
+            return null;
+        });
     }
 
     public static void expireAttestation(String attestationId, String claimId) throws SQLException {
+        inTransaction(c -> {
+            exec(c, "UPDATE attestation SET state='EXPIRED' WHERE id=?", attestationId);
+            exec(c, "UPDATE claim SET status='EXPIRED' WHERE id=?", claimId);
+            return null;
+        });
+    }
+
+    private static <T> T inTransaction(SqlWork<T> work) throws SQLException {
         try (Connection c = getConnection()) {
             c.setAutoCommit(false);
             try {
-                exec(c, "UPDATE attestation SET state='EXPIRED' WHERE id=?", attestationId);
-                exec(c, "UPDATE claim SET status='EXPIRED' WHERE id=?", claimId);
+                T result = work.run(c);
                 c.commit();
+                return result;
             } catch (SQLException e) {
                 c.rollback();
                 throw e;

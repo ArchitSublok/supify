@@ -2,7 +2,6 @@ package com.supify.model;
 
 import java.time.LocalDateTime;
 
-// Layer 1: claim submitted by a supplier
 public class Claim {
     private final String id;
     private final String supplierId;

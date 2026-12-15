@@ -2,7 +2,6 @@ package com.supify.model;
 
 import java.time.LocalDateTime;
 
-// Layer 2: proof document uploaded for a claim
 public class Evidence {
     private final String id;
     private final String claimId;

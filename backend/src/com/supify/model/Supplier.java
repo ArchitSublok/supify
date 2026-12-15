@@ -1,6 +1,5 @@
 package com.supify.model;
 
-// Stores basic supplier details and computed trust standing
 public class Supplier {
     private final String id;
     private String name;
@@ -32,8 +31,8 @@ public class Supplier {
     public int getCapacityPerMonth() { return capacityPerMonth; }
     public int getMoq() { return moq; }
     public String getLeadTime() { return leadTime; }
-    public TrustBand getTrustBand() { return trustBand; }
-    public double getTrustScore() { return trustScore; }
+    public synchronized TrustBand getTrustBand() { return trustBand; }
+    public synchronized double getTrustScore() { return trustScore; }
 
     public void setName(String name) { this.name = name; }
     public void setCity(String city) { this.city = city; }

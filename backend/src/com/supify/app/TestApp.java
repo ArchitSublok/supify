@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// Runs 10 simple checks covering all core Java features + JDBC
 public class TestApp {
     private static int passed = 0;
     private static int failed = 0;

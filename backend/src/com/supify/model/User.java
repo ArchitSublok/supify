@@ -1,6 +1,5 @@
 package com.supify.model;
 
-// Simple authenticated user with name, email, password, role, and optional 1:1 supplierId
 public class User {
     private final String name;
     private final String email;

@@ -3,7 +3,6 @@ package com.supify.model;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-// Layer 4: active trust badge issued after PASS check with an expiry time
 public class Attestation {
     private final String id;
     private final String claimId;
@@ -55,8 +54,8 @@ public class Attestation {
         this.state = "REVOKED";
     }
 
-    public long secondsLeft() {
-        if (!"ACTIVE".equals(state)) {
+    public synchronized long secondsLeft() {
+        if (!"ACTIVE".equals(state) || validUntil == null) {
             return 0;
         }
         long sec = Duration.between(LocalDateTime.now(), validUntil).getSeconds();

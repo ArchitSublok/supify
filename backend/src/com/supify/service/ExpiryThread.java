@@ -1,6 +1,5 @@
 package com.supify.service;
 
-// Background daemon thread checking expired badges on the shared SupifyPlatform
 public class ExpiryThread extends Thread {
     private final SupifyPlatform platform;
     private final int delayMs;
