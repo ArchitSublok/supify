@@ -7,12 +7,15 @@ import { useDebounce } from '../../../shared/hooks/useDebounce'
 const SPEC_ROWS = [
   {
     label: 'Trust Band & Rating',
-    render: (s) => (
+    render: (s, { bestRating } = {}) => (
       <>
         <div className="flex items-center gap-1.5 font-bold text-primary">
           <span className="material-symbols-outlined text-brand-ochre text-sm" data-fill="true">star</span>
           <span>{s.rating || 4.5} / 5</span>
           <span className="text-body-muted font-normal text-[11px]">({s.reviewsCount || 0} reviews)</span>
+          {bestRating != null && (s.rating || 4.5) === bestRating && (
+            <span className="ml-auto px-1.5 py-0.5 rounded bg-brand-mint/30 text-brand-teal text-[10px] font-bold">Top</span>
+          )}
         </div>
         <span className="text-[11px] text-body-muted mt-1 block">Method: {s.trust?.methodLabel || 'Self-declared'}</span>
       </>
@@ -37,11 +40,16 @@ const SPEC_ROWS = [
   { label: 'Monthly Capacity', striped: true, render: (s) => <span className="text-primary font-medium">{s.capacity}</span> },
   {
     label: 'Verified Claims',
-    render: (s) => {
+    render: (s, { bestVerified } = {}) => {
       const verified = (s.claims || []).filter((c) => c.state === 'verified')
       return (
         <>
-          <span className="font-bold text-brand-teal block mb-1.5">{verified.length} of {s.claims?.length || 0} claims verified</span>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="font-bold text-brand-teal">{verified.length} of {s.claims?.length || 0} claims verified</span>
+            {bestVerified != null && verified.length === bestVerified && (
+              <span className="px-1.5 py-0.5 rounded bg-brand-mint/30 text-brand-teal text-[10px] font-bold">Top</span>
+            )}
+          </div>
           <div className="flex flex-wrap gap-1">
             {verified.slice(0, 3).map((c) => (
               <span key={c.key} className="px-2 py-0.5 bg-brand-mint/25 text-brand-teal font-semibold rounded text-[10px] border border-brand-teal/20">
@@ -55,7 +63,7 @@ const SPEC_ROWS = [
   },
 ]
 
-export function ComparisonScreen() {
+export function ComparisonScreen({ onShowToast = null }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [suppliers, setSuppliers] = useState(null)
   const [hasError, setHasError] = useState(false)
@@ -105,6 +113,33 @@ export function ComparisonScreen() {
     if (nextCandidate) setIds([...existing, nextCandidate.id])
   }, [suppliers, selected, selectedIds, setIds])
 
+  const handleClear = useCallback(() => {
+    setIds([])
+    onShowToast?.('Cleared comparison selection.', 'info')
+  }, [setIds, onShowToast])
+
+  const handleCopyLink = useCallback(async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(window.location.href)
+      onShowToast?.('Comparison link copied to clipboard!')
+    } catch {
+      onShowToast?.('Could not copy comparison link.', 'error')
+    }
+  }, [onShowToast])
+
+  const highlights = useMemo(() => {
+    if (selected.length < 2) return {}
+    const ratings = selected.map((s) => s.rating || 4.5)
+    const verifiedCounts = selected.map((s) => (s.claims || []).filter((c) => c.state === 'verified').length)
+    const maxRating = Math.max(...ratings)
+    const maxVerified = Math.max(...verifiedCounts)
+    return {
+      bestRating: ratings.some((r) => r < maxRating) ? maxRating : null,
+      bestVerified: verifiedCounts.some((c) => c < maxVerified) ? maxVerified : null,
+    }
+  }, [selected])
+
   if (hasError) {
     return (
       <main className="flex-grow w-full max-w-container-max mx-auto px-lg py-12">
@@ -137,9 +172,15 @@ export function ComparisonScreen() {
           </div>
           <div className="flex items-center gap-2">
             {selected.length > 0 && (
-              <button type="button" onClick={() => setIds([])} className="px-3 py-2 text-xs font-bold text-body-muted hover:text-error bg-surface-card border border-hairline rounded-lg">
-                Clear Selection
-              </button>
+              <>
+                <button type="button" onClick={handleCopyLink} className="px-3 py-2 text-xs font-bold text-brand-teal hover:bg-brand-mint/20 bg-surface-card border border-brand-teal/30 rounded-lg flex items-center gap-1">
+                  <span className="material-symbols-outlined text-sm">link</span>
+                  Copy Link
+                </button>
+                <button type="button" onClick={handleClear} className="px-3 py-2 text-xs font-bold text-body-muted hover:text-error bg-surface-card border border-hairline rounded-lg">
+                  Clear Selection
+                </button>
+              </>
             )}
             {selected.length < 2 && (
               <button type="button" onClick={selected.length === 1 ? addAnother : selectTopTwo} className="px-4 py-2 text-xs font-bold text-on-primary bg-primary rounded-lg hover:opacity-90 shadow-sm flex items-center gap-1">
@@ -169,6 +210,9 @@ export function ComparisonScreen() {
           </div>
           <div className="flex flex-col gap-1.5 max-h-[500px] overflow-y-auto pr-1">
             {suppliers === null && <p className="text-xs text-body-muted py-4 text-center motion-safe:animate-pulse">Loading candidates…</p>}
+            {suppliers !== null && filteredSuppliers.length === 0 && (
+              <p className="text-xs text-body-muted py-4 text-center">No matching candidates.</p>
+            )}
             {filteredSuppliers.map((s) => {
               const checked = selectedIds.has(s.id)
               return (
@@ -239,7 +283,7 @@ export function ComparisonScreen() {
                       <tr key={row.label} className={`${row.striped ? 'bg-surface/25' : ''} hover:bg-surface/50 transition-colors`}>
                         <td className="p-4 font-bold text-primary sticky left-0 bg-surface-card z-10 border-r border-hairline">{row.label}</td>
                         {selected.map((s) => (
-                          <td key={s.id} className="p-4 border-r border-hairline last:border-r-0">{row.render(s)}</td>
+                          <td key={s.id} className="p-4 border-r border-hairline last:border-r-0">{row.render(s, highlights)}</td>
                         ))}
                       </tr>
                     ))}
