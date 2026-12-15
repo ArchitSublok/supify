@@ -1,6 +1,6 @@
 # Supify — Java Backend & CLI
 
-Simple pure-Java console application (**13 `.java` files across 4 packages** + `run.bat` & `test.bat`), organized cleanly for a 4-member project.
+Simple pure-Java console application (**14 `.java` files across 4 packages** + `run.bat` & `test.bat`), organized cleanly for a 4-member project.
 
 ---
 
@@ -13,7 +13,8 @@ Simple pure-Java console application (**13 `.java` files across 4 packages** + `
 | **Custom Checked Exception** | `SupifyException extends Exception` for validation guards | `SupifyException.java`, `SupifyPlatform.java` |
 | **Multithreading & Synchronization** | Daemon `ExpiryThread(platform)` (`sleep`, `interrupt`, `volatile`) sharing `synchronized SupifyPlatform` | `ExpiryThread.java`, `SupifyPlatform.java` |
 | **File I/O (Character & Byte Streams)** | Buffered `FileWriter`/`FileReader` automatic CSV persistence (`data/suppliers.csv`), `FileInputStream`/`FileOutputStream` proof file copy (`data/proofs/`), & append-mode `audit.log` | `FileHelper.java`, `SupifyPlatform.java` |
-| **Interactive CRUD & Automated Tests** | Add/Update/Delete/Switch Supplier, claim renewal, duplicate claim warning + zero-dependency 9-check suite | `Main.java`, `TestApp.java` |
+| **MySQL JDBC Persistence** | `DriverManager` + `PreparedStatement` CRUD across all 5 existing MySQL tables (`supplier`, `claim`, `evidence`, `verification_check`, `attestation`) with automatic CSV fallback | `DbHelper.java`, `SupifyPlatform.java` |
+| **Interactive CRUD & Automated Tests** | Add/Update/Delete/Switch Supplier, claim renewal, duplicate claim warning + zero-dependency 10-check suite | `Main.java`, `TestApp.java` |
 
 ---
 
@@ -30,7 +31,8 @@ backend/
 │   │   ├── Evidence.java
 │   │   ├── VerificationCheck.java
 │   │   └── Attestation.java
-│   ├── dao/                      # 1 file: CSV, proof copy & audit log File I/O (Member 2)
+│   ├── dao/                      # 2 files: MySQL JDBC + CSV/proof/audit File I/O (Member 2)
+│   │   ├── DbHelper.java
 │   │   └── FileHelper.java
 │   ├── service/                  # 3 files: exception, shared platform, daemon thread (Member 3)
 │   │   ├── SupifyException.java
@@ -41,6 +43,7 @@ backend/
 │       └── TestApp.java
 ├── bin/                          # Compiled .class files (gitignored)
 ├── data/                         # Persistent suppliers.csv, proofs/, and audit.log (gitignored)
+├── lib/                          # MySQL Connector/J JAR (gitignored)
 ├── run.bat                       # Compile & run Main
 ├── test.bat                      # Compile & run TestApp
 └── README.md
@@ -53,7 +56,7 @@ backend/
 ### Windows Batch Scripts
 Inside `backend\`:
 - Run **`run.bat`** to compile and open the interactive CLI (`Buyer`, `Supplier`, `Verifier`, `Files & Monitor` menus).
-- Run **`test.bat`** to compile and run the 9-check test suite (`TestApp`).
+- Run **`test.bat`** to compile and run the 10-check test suite (`TestApp`).
 
 ### Manual Commands
 ```bat
@@ -61,8 +64,8 @@ cd backend
 if exist bin rd /s /q bin
 mkdir bin
 javac -d bin -sourcepath src src\com\supify\app\Main.java src\com\supify\app\TestApp.java
-java -cp bin com.supify.app.Main
-java -cp bin com.supify.app.TestApp
+java -cp "bin;lib/*" com.supify.app.Main
+java -cp "bin;lib/*" com.supify.app.TestApp
 ```
 
 ---

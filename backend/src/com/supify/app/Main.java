@@ -12,6 +12,7 @@ import com.supify.service.SupifyException;
 import com.supify.service.SupifyPlatform;
 import java.io.File;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -23,7 +24,7 @@ public class Main {
 
     public static void main(String[] args) {
         SupifyPlatform platform = new SupifyPlatform();
-        System.out.println("\n" + platform.loadStartupData(CSV_FILE));
+        System.out.println("\n" + platform.loadStartupDataWithJdbc(CSV_FILE));
 
         ExpiryThread monitor = new ExpiryThread(platform);
         monitor.start();
@@ -32,11 +33,12 @@ public class Main {
             boolean running = true;
             while (running) {
                 showAlerts(platform);
-                printHeader("SUPIFY :: Supplier Discovery & Verification CLI");
+                printHeader("SUPIFY :: Supplier Discovery & Verification CLI ["
+                        + (platform.isDbEnabled() ? "MySQL JDBC" : "CSV Mode") + "]");
                 System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
                 System.out.println("  [2] Supplier Menu    (Add, Update, Delete, Submit Claim)");
                 System.out.println("  [3] Verifier Menu    (Review Pending Claims, Approve/Reject)");
-                System.out.println("  [4] Files & Monitor  (Expiry Thread, CSV Save/Load, Audit Log, Reset)");
+                System.out.println("  [4] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)");
                 System.out.println("  [0] Save & Exit");
 
                 int choice = readInt(sc, "Select [0-4]", -1);
@@ -391,10 +393,11 @@ public class Main {
             System.out.println("  [1] Background Thread Status");
             System.out.println("  [2] Save & Reload CSV Now");
             System.out.println("  [3] View Audit Log");
-            System.out.println("  [4] Reset to 5 Default Sample Suppliers");
+            System.out.println("  [4] Reset to 5 Default Sample Suppliers (CSV)");
+            System.out.println("  [5] MySQL JDBC Status & Reload");
             System.out.println("  [0] Back");
 
-            int ch = readInt(sc, "Choice [0-4]", -1);
+            int ch = readInt(sc, "Choice [0-5]", -1);
             if (ch == -2 || ch == 0) {
                 break;
             }
@@ -436,6 +439,13 @@ public class Main {
                     System.out.println("  Reset complete. Catalog restored to 5 default suppliers.");
                 } else {
                     System.out.println("  Reset cancelled.");
+                }
+            } else if (ch == 5) {
+                try {
+                    System.out.println("  " + platform.loadFromDatabase());
+                    logAction("Reloaded catalog from MySQL (JDBC).");
+                } catch (SQLException e) {
+                    System.out.println("  MySQL JDBC not connected: " + e.getMessage());
                 }
             } else {
                 System.out.println("  Invalid option.");

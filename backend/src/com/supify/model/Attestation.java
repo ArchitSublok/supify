@@ -15,13 +15,20 @@ public class Attestation {
 
     public Attestation(String id, String claimId, String checkId,
                        VerificationMethod method, int validSeconds) {
+        this(id, claimId, checkId, method, LocalDateTime.now(),
+                LocalDateTime.now().plusSeconds(validSeconds), "ACTIVE");
+    }
+
+    public Attestation(String id, String claimId, String checkId,
+                       VerificationMethod method, LocalDateTime verifiedAt,
+                       LocalDateTime validUntil, String state) {
         this.id = id;
         this.claimId = claimId;
         this.checkId = checkId;
         this.method = method;
-        this.verifiedAt = LocalDateTime.now();
-        this.validUntil = this.verifiedAt.plusSeconds(validSeconds);
-        this.state = "ACTIVE";
+        this.verifiedAt = (verifiedAt != null) ? verifiedAt : LocalDateTime.now();
+        this.validUntil = validUntil;
+        this.state = (state != null) ? state : "ACTIVE";
     }
 
     public String getId() { return id; }
