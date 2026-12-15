@@ -48,37 +48,40 @@ public class Main {
                 printHeader("SUPIFY :: " + role + " (" + currentUser.getName() + ")");
                 if ("BUYER".equals(role)) {
                     System.out.println("  [1] Buyer Menu       (Browse, Search, Inspect, Compare)");
+                    System.out.println("  [2] Logout / Switch User");
                 } else if ("SUPPLIER".equals(role)) {
-                    System.out.println("  [2] Supplier Menu    (Add, Update, Delete, Submit Claim)");
+                    System.out.println("  [1] Supplier Menu    (Add, Update, Delete, Submit Claim)");
+                    System.out.println("  [2] Logout / Switch User");
                 } else if ("VERIFIER".equals(role)) {
-                    System.out.println("  [3] Verifier Menu    (Review Pending Claims, Approve/Reject)");
-                    System.out.println("  [4] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)");
+                    System.out.println("  [1] Verifier Menu    (Review Pending Claims, Approve/Reject)");
+                    System.out.println("  [2] Files & Monitor  (Expiry Thread, MySQL JDBC, CSV, Audit Log)");
+                    System.out.println("  [3] Logout / Switch User");
                 }
-                System.out.println("  [9] Logout / Switch User");
                 System.out.println("  [0] Save & Exit");
 
                 int choice = readInt(sc, "Select option", -1);
                 if (choice == -2) {
                     break;
                 }
-                if (choice == 1 && "BUYER".equals(role)) {
-                    buyerMenu(sc, platform);
-                } else if (choice == 2 && "SUPPLIER".equals(role)) {
-                    supplierMenu(sc, platform);
-                } else if (choice == 3 && "VERIFIER".equals(role)) {
-                    verifierMenu(sc, platform);
-                } else if (choice == 4 && "VERIFIER".equals(role)) {
-                    adminMenu(sc, platform, monitor);
-                } else if (choice == 9) {
-                    System.out.println("  Logged out: " + currentUser.getEmail());
-                    currentUser = null;
-                } else if (choice == 0) {
+                if (choice == 0) {
                     running = false;
                     saveCsv(platform);
                     monitor.stopMonitor();
                     System.out.println("\nSaved catalog to " + CSV_FILE.getPath() + ". Goodbye!");
+                } else if ("BUYER".equals(role) && choice == 1) {
+                    buyerMenu(sc, platform);
+                } else if ("SUPPLIER".equals(role) && choice == 1) {
+                    supplierMenu(sc, platform);
+                } else if ("VERIFIER".equals(role) && choice == 1) {
+                    verifierMenu(sc, platform);
+                } else if ("VERIFIER".equals(role) && choice == 2) {
+                    adminMenu(sc, platform, monitor);
+                } else if ((!"VERIFIER".equals(role) && choice == 2)
+                        || ("VERIFIER".equals(role) && choice == 3)) {
+                    System.out.println("  Logged out: " + currentUser.getName());
+                    currentUser = null;
                 } else {
-                    System.out.println("  Not available for role: " + role);
+                    System.out.println("  Invalid option.");
                 }
             }
         } finally {
